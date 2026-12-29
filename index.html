@@ -232,9 +232,11 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
 .seg button{flex:1;border-radius:12px;padding:10px 6px;font-weight:700;font-size:14px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
 .seg button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 @media(min-width:640px){.grid2{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:1240px){.stat-chips{display:none}.home-grid{grid-template-columns:minmax(0,1fr) 300px}}
+@media(max-width:1560px){.stat-chips{display:none}}
+@media(max-width:1240px){.home-grid{grid-template-columns:minmax(0,1fr) 300px}}
 @media(max-width:1023px){.home-grid{grid-template-columns:1fr}.side-col{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}.board{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:767px){
+ .seg-toggle{display:none}
  aside.side{display:none}
  main{padding:0 16px 120px}
  .topbar{display:none}
@@ -528,7 +530,8 @@ async function api(path,opts={}){
   if(!r.ok)throw new Error(d.error||"error");
   return d;
 }
-async function load(){const d=await api("/api/state");state=d.state;lastUpdatedAt=new Date();state.teams=state.teams||[];state.tasks=state.tasks||[];state.decisions=state.decisions||[];state.activity=state.activity||[];state.projects=state.projects||[];state.teamChats=state.teamChats||{};state.reports=state.reports||[];}
+let loadSeq=0;
+async function load(){const seq=++loadSeq;const d=await api("/api/state");if(seq<loadSeq)return;state=d.state;lastUpdatedAt=new Date();state.teams=state.teams||[];state.tasks=state.tasks||[];state.decisions=state.decisions||[];state.activity=state.activity||[];state.projects=state.projects||[];state.teamChats=state.teamChats||{};state.reports=state.reports||[];}
 async function login(){
   pw=document.getElementById("pw").value.trim();
   try{await load();sessionStorage.setItem("pm_pw",pw);show();}
@@ -623,7 +626,7 @@ const ORG_POS={marketing:[12,0],operations:[37,0],product:[63,0],ideation:[88,0]
 function orgMap(){
   const council=state.teams.find(t=>t.kind==="council");
   const teams=state.teams.filter(t=>t.kind==="team");
-  if(orgView==="list"){
+  if(orgView==="list"||innerWidth<768){
     return `<div class="org-list">${council?teamCard(council):""}${teams.map(teamCard).join("")}</div>`;
   }
   const wires=teams.map(t=>{const p=ORG_POS[t.slug]||[50,6];const x=(100-p[0])*10,y=p[1]+46,c=tColor(t);
@@ -949,7 +952,7 @@ function decisionCard(d){
     :`<span class="chip" style="background:var(--accent-soft);color:var(--accent-deep)">توضیح بیشتر</span>`;
   return `<div class="card dec-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h3>${esc(d.title)}</h3>${chip}</div>
     ${d.description?`<p class="dim" style="font-size:14px;line-height:1.9;margin:6px 0 0">${esc(d.description)}</p>`:""}
-    <div class="dim" style="font-size:12px;margin-top:10px">${d.projectId&&projName(d.projectId)?"پروژه «"+esc(projName(d.projectId))+"» · ":""}${d.teamSlug?"از تیم "+esc(teamName(d.teamSlug))+" · ":""}${dt(d.createdAt)}</div>
+    <div class="dim" style="font-size:12px;margin-top:10px">${d.projectId&&projName(d.projectId)?"پروژه «"+esc(projName(d.projectId))+"» · ":""}${d.teamSlug&&teamName(d.teamSlug)?"از تیم "+esc(teamName(d.teamSlug))+" · ":""}${dt(d.createdAt)}</div>
     ${d.note?`<div style="background:var(--surface-alt);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px">${esc(d.note)}</div>`:""}
     ${d.status==="pending"?`<div class="dec-actions">
       <button class="btn-approve" onclick="resolveDec(${d.id},'approved')">${icon("check",18)} تأیید</button>
@@ -961,18 +964,23 @@ function actIcon(a){
   const m={task_created:"plus",task_status:"arrowL",task_deleted:"trash",decision_created:"scale",decision_resolved:"check",team_status:"users",project_created:"folder",project_updated:"pencil",project_deleted:"trash",project_sent:"arrowL",report_created:"fileCheck",team_chat:"users",output_created:"fileCheck"};
   return m[a.type]||"activity";
 }
+function actTitle(a){
+  const m={idle:"بیکار",active:"فعال",waiting:"در انتظار",approved:"تأییدشده",rejected:"ردشده",more_info:"توضیح بیشتر",pending:"منتظر تصمیم",new:"ثبت شد",doing:"در حال انجام",waiting_decision:"منتظر تصمیم رضا",done:"تمام‌شده"};
+  return String(a.title||"").replace(/به وضعیت (\w+) رفت/,(x,k)=>m[k]?"به وضعیت «"+m[k]+"» رفت":x)
+    .replace(/: (\w+)$/,(x,k)=>m[k]?": "+m[k]:x);
+}
 const TL_COLORS=["#08a4a4","#8b5cf6","#f59e0b","#3b82f6","#0e9f6e","#ec4899"];
 function timeline(list){
   if(!list.length)return `<p class="dim" style="text-align:center;padding:18px 0;margin:0">هنوز فعالیتی ثبت نشده است.</p>`;
   return `<div class="timeline">${list.map((a,i)=>`<div class="tl-item">
     <span class="tl-ic" style="background:${TL_COLORS[i%TL_COLORS.length]}">${icon(actIcon(a),16)}</span>
-    <div class="tl-t">${esc(a.title)}</div>
+    <div class="tl-t">${esc(actTitle(a))}</div>
     <div class="tl-w">${relTime(a.createdAt)}</div></div>`).join("")}</div>`;
 }
 function activityRows(list){
   if(!list.length)return `<div class="card empty"><div class="tile">${icon("activity",28)}</div><h3>هنوز فعالیتی نیست</h3><p>اتفاق‌های شرکت اینجا ثبت می‌شوند.</p></div>`;
   return `<div class="card act-card">${list.map(a=>`<div class="act-row"><div class="act-tile">${icon(actIcon(a),18)}</div>
-    <div><div style="font-size:14px;line-height:1.8">${esc(a.title)}</div>
+    <div><div style="font-size:14px;line-height:1.8">${esc(actTitle(a))}</div>
     ${a.detail?`<div class="dim" style="font-size:13px">${esc(a.detail)}</div>`:""}
     <div class="dim" style="font-size:12px">${a.teamSlug?esc(teamName(a.teamSlug))+" · ":""}${dt(a.createdAt)}</div></div></div>`).join("")}</div>`;
 }
@@ -1182,7 +1190,7 @@ function pinnedTaskHtml(t){
     </div></div>`;
 }
 function chatMsgHtml(m,teamLabel,darkTeam){
-  if(m.kind==="system"||m.from==="system")
+  if((m.kind==="system"||m.from==="system")&&m.kind!=="file")
     return `<div class="msg-system">${esc(m.text)}<span class="when">${dt(m.createdAt)}</span></div>`;
   if(m.kind==="task")
     return `<div class="msg reza msg-task" ${m.taskId?`onclick="openTaskThread(${Number(m.taskId)})" title="مشاهده مرحله کار"`:""}>
@@ -1229,7 +1237,8 @@ async function createAndOpen(fn){
   try{
     const r=await fn();await load();
     const task=(r&&r.task)||null;
-    if(task&&state.tasks.some(x=>x.id===task.id))openTaskThread(task.id);
+    if(task&&!state.tasks.some(x=>x.id===task.id))state.tasks.unshift(task);
+    if(task)openTaskThread(task.id);
     else renderAll();
     return true;
   }catch(e){
@@ -1542,7 +1551,7 @@ function openEditProject(id){
 async function saveEditProject(id){
   if(!eName.value.trim()){eErr.textContent="نام پروژه نمی‌تواند خالی باشد.";return;}
   if(eDate.value.trim()&&!jalaliToDate(eDate.value)){eErr.textContent="تاریخ شمسی معتبر نیست؛ به شکل سال/ماه/روز بنویس، مثلاً ۱۴۰۵/۰۸/۲۵.";return;}
-  const patch={name:eName.value.trim(),client:eClient.value.trim(),status:eStatus.value,deliveryDate:faDigits(eDate.value.trim()),amount:eAmount.value.trim(),settlement:eSettle.value.trim(),budgetNote:null,nextStep:eNext.value.trim(),description:eDesc.value.trim()};
+  const patch={name:eName.value.trim(),client:eClient.value.trim(),status:eStatus.value,deliveryDate:faDigits(eDate.value.trim()),amount:eAmount.value.trim(),settlement:eSettle.value.trim(),budgetNote:eSettle.value.trim()||null,nextStep:eNext.value.trim(),description:eDesc.value.trim()};
   dlg.close();await putProject(id,patch);
 }
 async function confirmDelProject(id){dlg.close();projId=null;tab="projects";await act(()=>api("/api/projects/"+id,{method:"DELETE"}));}
@@ -1563,7 +1572,7 @@ function renderWizard(){
   const d=wiz.data;
   const steps=[["اطلاعات پایه","اسم پروژه، کارفرما و اینکه پروژه درباره‌ی چیست."],["وضعیت و زمان تحویل","پروژه الان در چه وضعی است و کی باید تحویلش بدهی؟ این مهم‌ترین قدم است."],["مبلغ و تسویه","مبلغ قرارداد و شرایط تسویه؛ همان‌طور که توافق کرده‌ای بنویس."],["قدم بعدی و کارهای اول","مهم‌ترین قدم بعدی و کارهایی که همین اول باید انجام شوند."],["یادداشت و لینک‌ها","هر نکته‌ی مهم و لینک‌های مرتبط را همین حالا ثبت کن تا گم نشوند."],["بازبینی و ساخت","یک نگاه نهایی؛ اگر چیزی اشتباه بود برگرد و درستش کن."]];
   let body="";
-  if(wiz.step===1)body=`<label>نام پروژه *</label><input id="wName" class="field" value="${esc(d.name)}" placeholder="مثلاً: بازطراحی سایت فروشگاهی" autofocus oninput="document.getElementById('wizNameHint').style.display=this.value.trim()?'none':'block'">
+  if(wiz.step===1)body=`<label>نام پروژه *</label><input id="wName" class="field" value="${esc(d.name)}" placeholder="مثلاً: بازطراحی سایت فروشگاهی" autofocus>
     ${!d.name?`<p class="dim" style="font-size:12px">فقط همین یکی اجباری است؛ بقیه را می‌توانی بعداً کامل کنی.</p>`:""}
     <label>کارفرما / مشتری</label><input id="wClient" class="field" value="${esc(d.client)}" placeholder="اسم شخص یا شرکت">
     <label>درباره‌ی پروژه</label><textarea id="wDesc" class="field" rows="5" placeholder="هدف پروژه، دامنه‌ی کار، خروجی‌ای که باید تحویل بدهی…">${esc(d.description)}</textarea>`;
@@ -1606,7 +1615,6 @@ function renderWizard(){
     <div class="foot"><button class="btn-danger" onclick="dlg.close()">بله، خارج شو</button>
     <button class="btn-ghost" onclick="document.getElementById('wizConfirm').style.display='none'">نه، ادامه بده</button></div></div>
   ${body}<p class="err" id="wErr"></p>
-  ${wiz.step===1?`<p class="dim" id="wizNameHint" style="font-size:12px;display:${d.name?"none":"block"}">برای ادامه، اول نام پروژه را بنویس.</p>`:""}
   <div class="foot">${wiz.step<6?`<button class="btn-primary" id="wizNextBtn" onclick="wizNext()">${skip?"رد کردن این گام":"گام بعد"}</button>`
     :`<button class="btn-primary" onclick="wizCreate()">ساخت پروژه</button>`}
   ${wiz.step>1?`<button class="btn-ghost" onclick="wizCollect();wiz.step--;renderWizard()">قبلی</button>`:""}</div>`;
@@ -1616,11 +1624,13 @@ function wizNext(){wizCollect();if(wiz.step===1&&!wiz.data.name){wErr.textConten
   wiz.step++;renderWizard();}
 async function wizCreate(){
   const d=wiz.data;
-  const payload={name:d.name,client:d.client,description:d.description,status:d.status,deliveryDate:faDigits(d.deliveryDate),amount:d.amount,settlement:d.settlement,budgetNote:null,nextStep:d.nextStep,
+  const payload={name:d.name,client:d.client,description:d.description,status:d.status,deliveryDate:faDigits(d.deliveryDate),amount:d.amount,settlement:d.settlement,budgetNote:d.settlement||null,nextStep:d.nextStep,
    tasks:d.tasks.filter(t=>t.text).map((t,i)=>({id:Date.now()+i,text:t.text,done:false,dueDate:jalaliToDate(t.due)?jalaliToDate(t.due).toISOString().slice(0,10):null})),
    notes:d.note?[{id:Date.now(),text:d.note,createdAt:new Date().toISOString()}]:[],
    links:d.links.filter(l=>l.title&&l.url).map((l,i)=>({id:Date.now()+i,title:l.title,url:normUrl(l.url)}))};
-  try{const r=await api("/api/projects",{method:"POST",body:JSON.stringify(payload)});dlg.close();tab="projects";await refresh();openProject(r.project.id);}
+  try{const r=await api("/api/projects",{method:"POST",body:JSON.stringify(payload)});dlg.close();tab="projects";await refresh();
+    if(r.project&&!state.projects.some(p=>p.id===r.project.id))state.projects.unshift(r.project);
+    openProject(r.project.id);}
   catch(e){wErr.textContent="ساخت پروژه ناموفق بود. اطلاعاتت سر جایش هست؛ دوباره تلاش کن.";}
 }
 
