@@ -275,6 +275,35 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
  .m-team .chev{color:var(--dim);display:flex}
  .searchbar-m{margin-top:14px}
 }
+
+/* upgrade8: today/templates/chat/reports/search */
+.today-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-top:14px}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.tpl-card{padding:15px;text-align:start;width:100%}
+.tpl-card:hover{border-color:var(--accent)}
+.tpl-card h3{font-size:15.5px;margin:8px 0 4px}
+.tpl-card p{color:var(--dim);font-size:12.5px;line-height:1.9;margin:0}
+.chat-box{max-height:420px;overflow-y:auto;display:grid;gap:10px;padding:4px 2px}
+.msg{max-width:82%;padding:10px 14px;border-radius:16px;line-height:1.95;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
+.msg .who{font-size:11.5px;font-weight:700;margin-bottom:2px}
+.msg .when{font-size:11px;opacity:.75;margin-top:4px}
+.msg.reza{justify-self:start;background:linear-gradient(135deg,#0bb5b5,#078f8f);color:#fff;border-bottom-right-radius:5px}
+.msg.team{justify-self:end;background:var(--surface-alt);color:var(--text);border-bottom-left-radius:5px}
+.chat-send{display:flex;gap:8px;margin-top:12px;align-items:flex-end}
+.chat-send textarea{flex:1;resize:vertical}
+.report-card{padding:18px}
+.report-card h3{font-size:17px;margin:0}
+.report-body{white-space:pre-wrap;line-height:2.05;font-size:14.5px;margin-top:10px}
+.output-card{padding:15px 16px}
+.searchbar-m{display:none}
+@media(max-width:767px){
+ .today-grid{grid-template-columns:1fr}
+ .searchbar-m{display:block;margin:10px 0 4px;position:relative}
+ .searchbar-m>svg{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:var(--dim)}
+ .searchbar-m input{border-radius:14px;padding-inline-start:42px;height:48px;box-shadow:var(--shadow);font-size:14px}
+ nav.bottom button{font-size:10px;padding:7px 0 5px}
+ .msg{max-width:92%}
+}
 </style>
 <script>
 (function(){var t=localStorage.getItem("nilay-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;})();
@@ -301,7 +330,7 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
   <div class="side-label">دسترسی سریع</div>
   <nav class="quick">
     <button onclick="go('decisions')"><span data-ic="calendar"></span>تقویم تصمیم‌ها</button>
-    <button onclick="go('projects')"><span data-ic="folderOpen"></span>اسناد و خروجی‌ها</button>
+    <button onclick="go('reports')"><span data-ic="folderOpen"></span>اسناد و خروجی‌ها</button>
     <button onclick="go('teams')"><span data-ic="target"></span>هدف‌های این فصل</button>
   </nav>
   <div class="overall" id="overallCard"></div>
@@ -316,6 +345,10 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
     <div class="brandm"><svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 40V8l14 20V8h7v32L15 20v20z" fill="#08a4a4"/><path d="M29 8h11L29 24z" fill="#0b3b4d" opacity=".85"/></svg><div><span>دفتر مرکزی</span><b>نیلای</b></div></div>
     <button class="avatar" style="margin-inline-start:auto" onclick="toggleTheme()" aria-label="حالت تیره/روشن" title="حالت تیره/روشن">ر</button>
     <button class="bell" style="width:44px;height:44px" onclick="go('decisions')" aria-label="تصمیم‌های منتظر"><span data-ic="bell"></span><span class="bdot" id="bellDotM" style="display:none"></span></button>
+  </div>
+  <div class="searchbar-m">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="searchM" class="field" placeholder="جست‌وجو در تیم‌ها، کارها، پروژه‌ها…" oninput="onSearch(this.value)">
   </div>
   <div class="topbar">
     <div class="greet"><h1 id="greetTitle"></h1><p id="greetSub"></p></div>
@@ -345,8 +378,8 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const dt=v=>v?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v)):"";
 const dShort=v=>v?new Intl.DateTimeFormat("fa-IR",{day:"numeric",month:"long"}).format(new Date(v)):"";
 function relTime(v){if(!v)return"";const s=(Date.now()-new Date(v))/1e3;if(s<3600)return fa(Math.max(1,Math.round(s/60)))+" دقیقه پیش";if(s<86400)return fa(Math.round(s/3600))+" ساعت پیش";if(s<172800)return"دیروز";return fa(Math.round(s/86400))+" روز پیش";}
-let pw=sessionStorage.getItem("pm_pw")||"",state={teams:[],tasks:[],decisions:[],activity:[],projects:[]},tab="home",teamSlug=null,query="",colTab="waiting_decision",actFilter="",projId=null,projFilter="",orgView="network";
-const TABS=[["home","خانه","home"],["teams","تیم‌ها","users"],["tasks","کارها","checkSquare"],["projects","پروژه‌ها","folder"],["decisions","تصمیم‌ها","scale"],["activity","فعالیت‌ها","activity"]];
+let pw=sessionStorage.getItem("pm_pw")||"",state={teams:[],tasks:[],decisions:[],activity:[],projects:[],teamChats:{},reports:[]},tab="home",teamSlug=null,query="",colTab="waiting_decision",actFilter="",projId=null,projFilter="",orgView="network";
+const TABS=[["home","خانه","home"],["today","امروز","sun"],["teams","تیم‌ها","users"],["tasks","کارها","checkSquare"],["projects","پروژه‌ها","folder"],["decisions","تصمیم‌ها","scale"],["activity","فعالیت‌ها","activity"],["reports","گزارش‌ها","fileCheck"]];
 const PSTATUSES=["جدید","در حال انجام","در انتظار","تکمیل‌شده","لغوشده"],PSETTLE=["تسویه‌نشده","تسویه جزئی","تسویه‌شده"];
 const COLS=[["new","جدید"],["doing","در حال انجام"],["waiting_decision","منتظر تصمیم رضا"],["done","تمام‌شده"]];
 const COL_DISPLAY=[["done","تمام‌شده","var(--green)"],["waiting_decision","منتظر تصمیم رضا","var(--amber)"],["doing","در حال انجام","var(--green)"],["new","جدید","var(--dim)"]];
@@ -414,7 +447,7 @@ async function api(path,opts={}){
   if(!r.ok)throw new Error(d.error||"error");
   return d;
 }
-async function load(){const d=await api("/api/state");state=d.state;}
+async function load(){const d=await api("/api/state");state=d.state;state.teams=state.teams||[];state.tasks=state.tasks||[];state.decisions=state.decisions||[];state.activity=state.activity||[];state.projects=state.projects||[];state.teamChats=state.teamChats||{};state.reports=state.reports||[];}
 async function login(){
   pw=document.getElementById("pw").value.trim();
   try{await load();sessionStorage.setItem("pm_pw",pw);show();}
@@ -460,7 +493,7 @@ function renderNav(){
     <button class="stat-chip" onclick="go('tasks')"><span class="ic" style="background:var(--green-bg);color:var(--green)">${icon("fileCheck",19)}</span><span><b>${fa(st.outToday)}</b><span>خروجی امروز</span></span></button>`;
   bellDot.style.display=pend?"":"none";bellDotM.style.display=pend?"":"none";
 }
-function go(k){tab=k;teamSlug=null;projId=null;query="";const s=document.getElementById("search");if(s)s.value="";renderAll();window.scrollTo(0,0);}
+function go(k){tab=k;teamSlug=null;projId=null;query="";["search","searchM"].forEach(id=>{const s=document.getElementById(id);if(s)s.value="";});renderAll();window.scrollTo(0,0);}
 function onSearch(v){query=v.trim();render();}
 document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();const s=document.getElementById("search");if(s&&innerWidth>767)s.focus();}});
 let wasMobile=innerWidth<768;
@@ -673,7 +706,7 @@ function decisionCard(d){
   </div>`;
 }
 function actIcon(a){
-  const m={task_created:"plus",task_status:"arrowL",task_deleted:"trash",decision_created:"scale",decision_resolved:"check",team_status:"users",project_created:"folder",project_updated:"pencil",project_deleted:"trash",project_sent:"arrowL"};
+  const m={task_created:"plus",task_status:"arrowL",task_deleted:"trash",decision_created:"scale",decision_resolved:"check",team_status:"users",project_created:"folder",project_updated:"pencil",project_deleted:"trash",project_sent:"arrowL",report_created:"fileCheck",team_chat:"users",output_created:"fileCheck"};
   return m[a.type]||"activity";
 }
 const TL_COLORS=["#08a4a4","#8b5cf6","#f59e0b","#3b82f6","#0e9f6e","#ec4899"];
@@ -700,6 +733,8 @@ function render(){
   if(teamSlug){renderTeam();return;}
   if(projId){renderProject();return;}
   if(tab==="home")renderHome();
+  else if(tab==="today")renderToday();
+  else if(tab==="reports")renderReports();
   else if(tab==="projects")renderProjects();
   else if(tab==="teams")renderTeams();
   else if(tab==="tasks")renderTasks();
@@ -772,6 +807,127 @@ function renderHomeMobile(){
     ${tradingCard()}${auditCard()}${warCard()}
   </div></div>`;
 }
+
+/* upgrade8: امروز / قالب‌ها / گزارش‌ها / چت تیم */
+function blockedTeams(){
+  return state.teams.filter(t=>t.kind!=="locked").map(t=>{
+    const reasons=[];
+    if(t.status==="waiting")reasons.push("وضعیت تیم: در انتظار");
+    const wt=state.tasks.filter(x=>x.teamSlug===t.slug&&x.status==="waiting_decision").length;
+    if(wt)reasons.push(fa(wt)+" کار منتظر تصمیم رضا");
+    const pd=state.decisions.filter(d=>d.teamSlug===t.slug&&d.status==="pending").length;
+    if(pd)reasons.push(fa(pd)+" تصمیم منتظر رضا");
+    return{t,reasons};
+  }).filter(x=>x.reasons.length);
+}
+function renderToday(){
+  const pend=state.decisions.filter(d=>d.status==="pending");
+  const doing=state.tasks.filter(t=>t.status==="doing");
+  const deliveries=(state.projects||[]).filter(p=>p.status!=="تکمیل‌شده"&&p.status!=="لغوشده"&&jalaliToDate(p.deliveryDate))
+    .map(p=>({p,d:jalaliToDate(p.deliveryDate)})).sort((a,b)=>a.d-b.d).slice(0,5);
+  const blocked=blockedTeams();
+  const _dp=Object.fromEntries(new Intl.DateTimeFormat("fa-IR",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+  view.innerHTML=`<div class="rise"><div class="page-head"><div><h1 class="page">امروز</h1>
+  <p class="dim" style="margin:0;font-size:13.5px">${_dp.weekday} ${_dp.day} ${_dp.month} ${_dp.year} · ${fa(pend.length)} تصمیم منتظر · ${fa(doing.length)} کار در حال انجام</p></div></div>
+  <div class="today-grid">
+    <section><div class="section-title" style="margin-top:4px"><h2>منتظر تصمیم شما</h2>
+      <button class="link-btn" onclick="go('decisions')">همه تصمیم‌ها ${icon("arrowL",15)}</button></div>
+      ${pend.length?`<div style="display:grid;gap:10px">${pend.map(decisionCard).join("")}</div>`
+        :emptyState("check","تصمیمی منتظر شما نیست","هر وقت تیمی تصمیمی از شما بخواهد، همین‌جا می‌بینید.")}</section>
+    <section><div class="section-title" style="margin-top:4px"><h2>کارهای در حال انجام</h2>
+      <button class="link-btn" onclick="go('tasks')">تابلوی کارها ${icon("arrowL",15)}</button></div>
+      ${doing.length?`<div style="display:grid;gap:10px">${doing.map(taskCard).join("")}</div>`
+        :emptyState("layers","کاری در حال انجام نیست","از قالب‌های کار در بخش «کارها» یک کار شروع کنید.")}</section>
+    <section><div class="section-title" style="margin-top:4px"><h2>نزدیک‌ترین تحویل‌ها</h2>
+      <button class="link-btn" onclick="go('projects')">همه پروژه‌ها ${icon("arrowL",15)}</button></div>
+      ${deliveries.length?`<div style="display:grid;gap:10px">${deliveries.map(({p})=>{const dl=deadlineInfo(p);return `
+        <button class="card team-card" onclick="openProject(${p.id})">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><span class="team-name" style="font-size:16px">${esc(p.name)}</span>${pChip(p.status)}</div>
+          ${p.client?`<div class="dim" style="font-size:13px;margin-top:4px">${esc(p.client)}</div>`:""}
+          <div style="font-size:13.5px;margin-top:8px;color:${dl&&dl.urgent?"var(--amber)":"var(--dim)"}">${dl?esc(dl.t):""}</div>
+        </button>`;}).join("")}</div>`
+        :emptyState("calendar","تحویل نزدیکی ثبت نشده","پروژه‌ای با تاریخ تحویل شمسی اینجا دیده می‌شود.")}</section>
+    <section><div class="section-title" style="margin-top:4px"><h2>تیم‌های گیرکرده</h2>
+      <button class="link-btn" onclick="go('teams')">همه تیم‌ها ${icon("arrowL",15)}</button></div>
+      ${blocked.length?`<div style="display:grid;gap:10px">${blocked.map(({t,reasons})=>`
+        <button class="card team-card" onclick="openTeam('${t.slug}')">
+          <div class="team-head">${teamTile(t,44,22)}<div style="flex:1;min-width:0"><div class="team-name" style="font-size:16px">${esc(t.nameFa)}</div>
+          <div class="dim" style="font-size:13px">${reasons.map(esc).join(" · ")}</div></div>${statusChip(t)}</div>
+        </button>`).join("")}</div>`
+        :emptyState("checkCircle","هیچ تیمی گیر نکرده","تیمی در انتظار یا منتظر تصمیم شما نیست.")}</section>
+  </div></div>`;
+}
+const TEMPLATES=[
+ {key:"site-review",title:"بررسی سایت",team:"website-audit",icon:"globe",hint:"ممیزی فنی، سئو و تجربه کاربری یک سایت",
+  desc:"بررسی کامل سایت:\n۱) سرعت و عملکرد (Core Web Vitals) و خطاهای فنی\n۲) سئو: عنوان‌ها، متا، ساختار هدینگ، ایندکس و لینک‌سازی داخلی\n۳) تجربه کاربری موبایل و دسکتاپ و مسیر تبدیل\n۴) امنیت و به‌روزرسانی‌ها\nخروجی: گزارش اولویت‌بندی‌شده با پیشنهاد اقدام مشخص برای هر مورد."},
+ {key:"content",title:"تولید محتوا",team:"marketing",icon:"megaphone",hint:"محتوای آماده انتشار برای سایت یا شبکه اجتماعی",
+  desc:"تولید محتوا:\n۱) موضوع و مخاطب هدف مشخص شود\n۲) متن/اسکریپت با لحن برند نیلای نوشته شود\n۳) عنوان و کپشن و هشتگ/متا آماده شود\n۴) بازبینی نهایی قبل از تحویل\nخروجی: فایل/متن نهایی آماده انتشار + پیشنهاد زمان انتشار."},
+ {key:"weekly-report",title:"گزارش هفتگی",team:"operations",icon:"fileCheck",hint:"جمع‌بندی هفته: کارها، خروجی‌ها و قدم‌های بعد",
+  desc:"گزارش هفتگی:\n۱) کارهای انجام‌شده و خروجی‌های هفته\n۲) کارهای در جریان و درصد پیشرفت\n۳) گیرها و تصمیم‌های لازم از رضا\n۴) برنامه و اولویت‌های هفته بعد\nخروجی: گزارش کوتاه و عددی، ثبت در بخش «گزارش‌ها»."},
+ {key:"contract-review",title:"بررسی قرارداد",team:"legal",icon:"gavel",hint:"بازبینی حقوقی قرارداد و ریسک‌های آن",
+  desc:"بررسی قرارداد:\n۱) طرفین، موضوع، مبلغ و شرایط پرداخت\n۲) تعهدات، زمان‌بندی و جریمه‌های تأخیر\n۳) فسخ، خسارت و حل اختلاف\n۴) بندهای پرریسک یا مبهم\nخروجی: جمع‌بندی ریسک‌ها + متن اصلاحی پیشنهادی برای بندهای مشکل‌دار."},
+ {key:"finance-report",title:"گزارش مالی",team:"finance",icon:"calculator",hint:"درآمد، هزینه، مطالبات و وضعیت تسویه‌ها",
+  desc:"گزارش مالی:\n۱) درآمد و هزینه دوره به تفکیک\n۲) مطالبات و بدهی‌ها و سررسیدها\n۳) وضعیت تسویه پروژه‌ها\n۴) موجودی و پیش‌بینی جریان نقدی\nخروجی: گزارش عددی شفاف + موارد نیازمند تصمیم رضا."},
+ {key:"growth-campaign",title:"کمپین رشد",team:"growth",icon:"chart",hint:"کمپین جذب/فروش با هدف و شاخص مشخص",
+  desc:"کمپین رشد:\n۱) هدف عددی و مخاطب هدف\n۲) کانال‌ها و پیام اصلی کمپین\n۳) بودجه، زمان‌بندی و محتوای لازم\n۴) شاخص‌های سنجش (KPI) و روش اندازه‌گیری\nخروجی: برنامه اجرایی کمپین آماده تأیید رضا."},
+ {key:"brand-identity",title:"هویت بصری",team:"branding",icon:"palette",hint:"لوگو، رنگ، فونت و راهنمای استفاده از برند",
+  desc:"هویت بصری:\n۱) شناخت برند و مخاطب و رقبا\n۲) جهت‌گیری بصری و مودبورد\n۳) لوگو، پالت رنگ و تایپوگرافی\n۴) نمونه کاربردها (کارت، سربرگ، شبکه اجتماعی)\nخروجی: فایل‌های نهایی + راهنمای کوتاه استفاده از هویت."},
+ {key:"feasibility",title:"امکان‌سنجی ایده",team:"feasibility",icon:"bulb",hint:"سنجش بازار، هزینه و درآمد یک ایده",
+  desc:"امکان‌سنجی ایده:\n۱) مسئله، مشتری هدف و اندازه بازار\n۲) رقبا و مزیت رقابتی\n۳) مدل درآمد و برآورد هزینه راه‌اندازی و جاری\n۴) ریسک‌ها و حداقل محصول قابل عرضه (MVP)\nخروجی: گزارش امکان‌سنجی با توصیه روشن: انجام شود یا نه و چرا."}
+];
+async function createFromTemplate(key){
+  const tpl=TEMPLATES.find(x=>x.key===key);if(!tpl)return;
+  await act(()=>api("/api/tasks",{method:"POST",body:JSON.stringify({title:tpl.title,description:tpl.desc,teamSlug:tpl.team,status:"new",priority:"normal",progress:0})}));
+  tab="tasks";teamSlug=null;projId=null;renderAll();
+}
+function templatesHtml(){
+  return `<div class="section-title"><h2>قالب‌های کار</h2><span class="dim" style="font-size:12.5px">با یک کلیک، کار کامل و آماده برای تیم ساخته می‌شود</span></div>
+  <div class="tpl-grid">${TEMPLATES.map(tpl=>{const team=state.teams.find(x=>x.slug===tpl.team);const c=team?tColor(team):"#08a4a4";return `
+    <button class="card tpl-card" data-tpl="${tpl.key}" onclick="createFromTemplate('${tpl.key}')">
+      <span class="team-tile" style="width:42px;height:42px;background:${c}1f;color:${c}">${icon(tpl.icon,21)}</span>
+      <h3>${esc(tpl.title)}</h3><p>${esc(tpl.hint)}</p>
+      <div class="chips"><span class="chip" style="background:${c}1f;color:${c}">${esc(teamName(tpl.team))}</span>
+      <span class="chip" style="background:var(--accent-soft);color:var(--accent-deep)">ساخت کار ${icon("plus",12)}</span></div>
+    </button>`;}).join("")}</div>`;
+}
+function renderReports(){
+  const list=[...(state.reports||[])].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  view.innerHTML=`<div class="rise"><div class="page-head"><div><h1 class="page">گزارش‌ها</h1>
+  <p class="dim" style="margin:0;font-size:13.5px">${list.length?fa(list.length)+" گزارش ثبت شده":"هنوز گزارشی ثبت نشده"}</p></div></div>
+  ${list.length?`<div style="display:grid;gap:12px;margin-top:14px">${list.map(r=>`
+    <article class="card report-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+      <h3>${esc(r.title)}</h3><span class="chip" style="background:var(--accent-soft);color:var(--accent-deep)">${icon("fileCheck",13)}گزارش</span></div>
+      <div class="dim" style="font-size:12px;margin-top:6px">${dt(r.createdAt)}${r.createdAt?" · "+relTime(r.createdAt):""}</div>
+      ${r.body?`<div class="report-body">${esc(r.body)}</div>`:""}
+    </article>`).join("")}</div>`
+  :emptyState("fileCheck","هنوز گزارشی نیست","گزارش‌های تیم‌ها (مثل گزارش هفتگی) اینجا ثبت و دیده می‌شوند.")}
+  </div>`;
+}
+function teamChatHtml(t){
+  const msgs=((state.teamChats||{})[t.slug]||[]);
+  return `<div class="section-title"><h2>گفت‌وگو با ${esc(t.nameFa)}</h2><span class="dim" style="font-size:12.5px">${msgs.length?fa(msgs.length)+" پیام":""}</span></div>
+  <div class="card" style="padding:16px">
+    <div class="chat-box" id="chatBox">
+    ${msgs.length?msgs.map(m=>`<div class="msg ${m.from==="reza"?"reza":"team"}">
+      <div class="who">${m.from==="reza"?"رضا":esc(t.nameFa)}</div>${esc(m.text)}
+      <div class="when">${dt(m.createdAt)}</div></div>`).join("")
+      :`<p class="dim" style="text-align:center;margin:8px 0">هنوز پیامی با این تیم ردوبدل نشده؛ اولین پیام را همین‌جا بنویس.</p>`}
+    </div>
+    <div class="chat-send">
+      <textarea id="chatMsg" class="field" rows="2" placeholder="پیام به ${esc(t.nameFa)}…" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey))sendTeamChat('${t.slug}')"></textarea>
+      <button class="btn-primary" id="chatSend" onclick="sendTeamChat('${t.slug}')">فرستادن</button>
+    </div>
+    <p class="err" id="chatErr"></p>
+  </div>`;
+}
+async function sendTeamChat(slug){
+  const ta=document.getElementById("chatMsg"),btn=document.getElementById("chatSend"),err=document.getElementById("chatErr");
+  const text=ta.value.trim();if(!text){ta.focus();return;}
+  btn.disabled=true;
+  try{await api("/api/teamchat/message",{method:"POST",body:JSON.stringify({teamSlug:slug,text})});await refresh();}
+  catch(e){err.textContent="پیام فرستاده نشد؛ دوباره تلاش کن.";btn.disabled=false;}
+}
+
 function renderTeams(){
   view.innerHTML=`<div class="rise"><div class="page-head"><div><h1 class="page">تیم‌ها</h1>
   <p class="dim" style="margin:0;font-size:13.5px">شورای رهبری، ۱۱ تیم و تیم‌های مستقل</p></div></div>
@@ -784,7 +940,8 @@ function renderTasks(){
   view.innerHTML=`<div class="rise"><div class="page-head"><div><h1 class="page">تابلوی کارها</h1>
   <p class="dim" style="margin:0;font-size:13.5px">${fa(state.tasks.filter(t=>t.status!=="done").length)} کار باز${pend?" · "+fa(pend)+" تصمیم منتظر شما":""}</p></div>
   <button class="btn-primary" onclick="openTask()">${icon("plus",17)}کار جدید</button></div>
-  <div class="tabs">${COL_DISPLAY.map(([k,l])=>`<button class="${colTab===k?"on":""}" onclick="colTab='${k}';render()">${l} · ${fa(state.tasks.filter(t=>t.status===k).length+(k==="waiting_decision"?pend:0))}</button>`).join("")}</div>
+  ${templatesHtml()}
+  <div class="tabs" style="margin-top:18px">${COL_DISPLAY.map(([k,l])=>`<button class="${colTab===k?"on":""}" onclick="colTab='${k}';render()">${l} · ${fa(state.tasks.filter(t=>t.status===k).length+(k==="waiting_decision"?pend:0))}</button>`).join("")}</div>
   ${boardHtml()}</div>`;
   if(innerWidth<768)document.querySelectorAll(".colwrap").forEach(el=>el.style.display=el.dataset.col===colTab?"":"none");
 }
@@ -834,6 +991,7 @@ function renderTeam(){
     <label style="font-weight:700;font-size:14px;display:block;margin:18px 0 6px">وضعیت تیم</label>
     <div class="seg">${[["active","فعال"],["waiting","در انتظار"],["idle","بیکار"]].map(([k,l])=>`<button class="${t.status===k?"on":""}" onclick="setTeamStatus('${t.slug}','${k}')">${l}</button>`).join("")}</div>
   </div>
+  ${teamChatHtml(t)}
   <div class="section-title"><h2>کارهای این تیم</h2></div>
   ${tasks.length?`<div style="display:grid;gap:10px">${tasks.map(x=>`<div><div class="dim" style="font-size:12px;font-weight:700;margin-bottom:4px">${COLS.find(c=>c[0]===x.status)[1]}</div>${taskCard(x)}</div>`).join("")}</div>`
     :emptyState("clipboard","کاری برای این تیم نیست","اولین کار را به این تیم بسپارید.")}
@@ -841,19 +999,29 @@ function renderTeam(){
   <div class="section-title"><h2>فعالیت‌ها و خروجی‌های تیم</h2></div>
   ${activityRows(acts)}
   </div>`;
+  const cb=document.getElementById("chatBox");if(cb)cb.scrollTop=cb.scrollHeight;
 }
+const normFa=s=>String(s||"").toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[‌\s]+/g," ").trim();
 function renderSearch(){
-  const q=query;
-  const teams=state.teams.filter(t=>(t.nameFa+t.nameEn).includes(q));
-  const tasks=state.tasks.filter(t=>(t.title+(t.description||"")).includes(q));
-  const decs=state.decisions.filter(d=>(d.title+(d.description||"")).includes(q));
-  const projs=(state.projects||[]).filter(p=>(p.name+(p.client||"")).includes(q));
-  view.innerHTML=`<div class="rise"><h1 class="page" style="font-size:22px">نتیجه جست‌وجوی «${esc(q)}»</h1>
-  ${projs.length?`<div class="section-title"><h2>پروژه‌ها</h2></div><div class="grid2">${projs.map(projectCard).join("")}</div>`:""}
-  ${teams.length?`<div class="section-title"><h2>تیم‌ها</h2></div><div class="grid2">${teams.map(teamCard).join("")}</div>`:""}
-  ${tasks.length?`<div class="section-title"><h2>کارها</h2></div><div style="display:grid;gap:10px">${tasks.map(taskCard).join("")}</div>`:""}
-  ${decs.length?`<div class="section-title"><h2>تصمیم‌ها</h2></div><div style="display:grid;gap:10px">${decs.map(decisionCard).join("")}</div>`:""}
-  ${!teams.length&&!tasks.length&&!decs.length&&!projs.length?emptyState("search","چیزی پیدا نشد","عبارت دیگری را امتحان کنید."):""}
+  const q=normFa(query);
+  const hit=(...parts)=>normFa(parts.filter(Boolean).join(" ")).includes(q);
+  const teams=state.teams.filter(t=>hit(t.nameFa,t.nameEn,t.description,t.currentTask));
+  const tasks=state.tasks.filter(t=>hit(t.title,t.description,teamName(t.teamSlug),t.projectName));
+  const decs=state.decisions.filter(d=>hit(d.title,d.description,teamName(d.teamSlug),projName(d.projectId)));
+  const projs=(state.projects||[]).filter(p=>hit(p.name,p.client,p.description,p.nextStep,(p.outputs||[]).map(o=>o.title+" "+(o.summary||"")).join(" ")));
+  const acts=state.activity.filter(a=>hit(a.title,a.detail,teamName(a.teamSlug)));
+  const reps=(state.reports||[]).filter(r=>hit(r.title,r.body));
+  const total=teams.length+tasks.length+decs.length+projs.length+acts.length+reps.length;
+  const sec=(title,n,body)=>n?`<div class="section-title"><h2>${title}</h2><span class="dim" style="font-size:12.5px">${fa(n)} نتیجه</span></div>${body}`:"";
+  view.innerHTML=`<div class="rise"><h1 class="page" style="font-size:22px">نتیجه جست‌وجوی «${esc(query)}»</h1>
+  <p class="dim" style="margin:0;font-size:13.5px">${total?fa(total)+" نتیجه در تیم‌ها، کارها، پروژه‌ها، تصمیم‌ها، فعالیت‌ها و گزارش‌ها":""}</p>
+  ${sec("تیم‌ها",teams.length,`<div class="grid2">${teams.map(teamCard).join("")}</div>`)}
+  ${sec("کارها",tasks.length,`<div style="display:grid;gap:10px">${tasks.map(taskCard).join("")}</div>`)}
+  ${sec("پروژه‌ها",projs.length,`<div class="grid2">${projs.map(projectCard).join("")}</div>`)}
+  ${sec("تصمیم‌ها",decs.length,`<div style="display:grid;gap:10px">${decs.map(decisionCard).join("")}</div>`)}
+  ${sec("گزارش‌ها",reps.length,`<div style="display:grid;gap:10px">${reps.map(r=>`<article class="card report-card"><h3>${esc(r.title)}</h3><div class="dim" style="font-size:12px;margin-top:6px">${dt(r.createdAt)}</div>${r.body?`<div class="report-body">${esc(r.body)}</div>`:""}</article>`).join("")}</div>`)}
+  ${sec("فعالیت‌ها",acts.length,activityRows(acts.slice(0,30)))}
+  ${!total?emptyState("search","چیزی پیدا نشد","عبارت دیگری را امتحان کنید."):""}
   </div>`;
 }
 /* projects (merged from My Projects; feature parity 2026-12-29) */
@@ -956,6 +1124,17 @@ function renderProject(){
   ${linked.length?`<div style="display:grid;gap:10px">${linked.map(t=>`<div><div class="dim" style="font-size:12px;font-weight:700;margin-bottom:4px">${esc(teamName(t.teamSlug))} · ${COLS.find(c=>c[0]===t.status)[1]}</div>${taskCard(t)}</div>`).join("")}</div>`
     :emptyState("users","هنوز به تیمی فرستاده نشده","با «بفرست به تیم» پروژه را به یک تیم بسپارید.")}
   ${decs.length?`<div class="section-title"><h2>تصمیم‌های این پروژه</h2></div><div style="display:grid;gap:10px">${decs.map(decisionCard).join("")}</div>`:""}
+  <div class="section-title"><h2>خروجی‌ها</h2></div>
+  ${(p.outputs||[]).length?`<div style="display:grid;gap:10px">${[...p.outputs].sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).map(o=>`
+    <div class="card output-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start">
+      <strong style="font-family:Peyda;font-size:16px">${esc(o.title)}</strong>
+      ${o.teamSlug?`<span class="chip" style="background:var(--accent-soft);color:var(--accent-deep)">${esc(teamName(o.teamSlug))}</span>`:""}</div>
+      ${o.summary?`<p class="dim" style="font-size:14px;line-height:1.95;margin:6px 0 0;white-space:pre-wrap">${esc(o.summary)}</p>`:""}
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      ${o.url?`<a href="${esc(o.url)}" target="_blank" rel="noreferrer" style="color:var(--accent-deep);font-weight:700;text-decoration:underline">مشاهده خروجی</a>`:""}
+      <span class="dim" style="font-size:12px">${dt(o.createdAt)}</span></div>
+    </div>`).join("")}</div>`
+    :emptyState("fileCheck","هنوز خروجی‌ای برای این پروژه ثبت نشده","خروجی‌های تیم‌ها روی این پروژه اینجا دیده می‌شوند.")}
   <div class="section-title"><h2>یادداشت‌ها</h2></div>
   <div class="card" style="padding:16px">
     ${(p.notes||[]).length?[...p.notes].reverse().map(n=>{const i=p.notes.indexOf(n);return `<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1"><div style="white-space:pre-wrap;line-height:1.9">${esc(n.text)}</div><div class="dim" style="font-size:12px">${dtNote(n.createdAt)}</div></div>
