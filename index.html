@@ -179,8 +179,9 @@ const API="https://projects-management-api.rezajalilibd.workers.dev";
 const fa=n=>Number(n||0).toLocaleString("fa-IR");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dt=v=>v?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v)):"";
-let pw=sessionStorage.getItem("pm_pw")||"",state={teams:[],tasks:[],decisions:[],activity:[]},tab="home",teamSlug=null,query="",colTab="new",actFilter="";
-const TABS=[["home","خانه","home"],["teams","تیم‌ها","users"],["tasks","کارها","kanban"],["decisions","تصمیم‌ها","scale"],["activity","فعالیت‌ها","activity"]];
+let pw=sessionStorage.getItem("pm_pw")||"",state={teams:[],tasks:[],decisions:[],activity:[],projects:[]},tab="home",teamSlug=null,query="",colTab="new",actFilter="",projId=null,projFilter="";
+const TABS=[["home","خانه","home"],["projects","پروژه‌ها","folder"],["teams","تیم‌ها","users"],["tasks","کارها","kanban"],["decisions","تصمیم‌ها","scale"],["activity","فعالیت‌ها","activity"]];
+const PSTATUSES=["جدید","در حال انجام","در انتظار","تکمیل‌شده","لغوشده"],PSETTLE=["تسویه‌نشده","تسویه جزئی","تسویه‌شده"];
 const COLS=[["new","جدید"],["doing","در حال انجام"],["waiting_decision","منتظر تصمیم رضا"],["done","تمام‌شده"]];
 const ICONS={
  home:'<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
@@ -214,6 +215,7 @@ const ICONS={
  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
  clipboard:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
  inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>'
 };
 const icon=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.activity}</svg>`;
@@ -248,7 +250,7 @@ function renderNav(){
   sideNav.innerHTML=TABS.map(([k,l,i])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')">${icon(i)}${l}${k==="decisions"&&pend?`<span class="badge">${fa(pend)}</span>`:""}</button>`).join("");
   bottomNav.innerHTML=TABS.map(([k,l,i])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')">${icon(i,23)}${l}${k==="decisions"&&pend?`<span class="badge">${fa(pend)}</span>`:""}</button>`).join("");
 }
-function go(k){tab=k;teamSlug=null;query="";search.value="";renderAll();window.scrollTo(0,0);}
+function go(k){tab=k;teamSlug=null;projId=null;query="";search.value="";renderAll();window.scrollTo(0,0);}
 function onSearch(v){query=v.trim();render();}
 function teamName(slug){const t=state.teams.find(t=>t.slug===slug);return t?t.nameFa:"";}
 function statusChip(t){
@@ -293,7 +295,7 @@ function decisionCard(d){
     :`<span class="chip" style="background:var(--surface-alt);color:var(--accent-deep)">توضیح بیشتر</span>`;
   return `<div class="card dec-card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h3>${esc(d.title)}</h3>${chip}</div>
     ${d.description?`<p class="dim" style="font-size:14px;line-height:1.9;margin:6px 0 0">${esc(d.description)}</p>`:""}
-    <div class="dim" style="font-size:12px;margin-top:10px">${d.teamSlug?"از تیم "+esc(teamName(d.teamSlug))+" · ":""}${dt(d.createdAt)}</div>
+    <div class="dim" style="font-size:12px;margin-top:10px">${d.projectId&&projName(d.projectId)?"پروژه «"+esc(projName(d.projectId))+"» · ":""}${d.teamSlug?"از تیم "+esc(teamName(d.teamSlug))+" · ":""}${dt(d.createdAt)}</div>
     ${d.note?`<div style="background:var(--surface-alt);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:14px">${esc(d.note)}</div>`:""}
     ${d.status==="pending"?`<div class="dec-actions">
       <button class="btn-approve" onclick="resolveDec(${d.id},'approved')">${icon("check",18)} تأیید</button>
@@ -302,7 +304,7 @@ function decisionCard(d){
   </div>`;
 }
 function actIcon(a){
-  const m={task_created:"plus",task_status:"arrowL",task_deleted:"trash",decision_created:"scale",decision_resolved:"check",team_status:"users"};
+  const m={task_created:"plus",task_status:"arrowL",task_deleted:"trash",decision_created:"scale",decision_resolved:"check",team_status:"users",project_created:"folder",project_updated:"pencil",project_deleted:"trash",project_sent:"arrowL"};
   return m[a.type]||"activity";
 }
 function activityRows(list){
@@ -319,7 +321,9 @@ function renderAll(){renderTheme();renderNav();render();}
 function render(){
   if(query){renderSearch();return;}
   if(teamSlug){renderTeam();return;}
+  if(projId){renderProject();return;}
   if(tab==="home")renderHome();
+  else if(tab==="projects")renderProjects();
   else if(tab==="teams")renderTeams();
   else if(tab==="tasks")renderTasks();
   else if(tab==="decisions")renderDecisions();
@@ -336,6 +340,7 @@ function renderHome(){
   <div class="stats">
     <button class="card stat" onclick="go('tasks')">${icon("kanban",22)}<b>${fa(doing)}</b><span>کار در جریان</span></button>
     <button class="card stat" onclick="go('decisions')">${icon("scale",22)}<b>${fa(pend.length)}</b><span>منتظر تصمیم شما</span></button>
+    <button class="card stat" onclick="go('projects')">${icon("folder",22)}<b>${fa((state.projects||[]).length)}</b><span>پروژه</span></button>
     <button class="card stat" onclick="go('tasks')">${icon("check",22)}<b>${fa(outToday)}</b><span>خروجی امروز</span></button>
   </div>
   <div class="section-title"><h2>تصمیم‌های منتظر شما</h2>${pend.length>3?`<button class="btn-ghost" onclick="go('decisions')">همه تصمیم‌ها</button>`:""}</div>
@@ -429,13 +434,187 @@ function renderSearch(){
   const teams=state.teams.filter(t=>(t.nameFa+t.nameEn).includes(q));
   const tasks=state.tasks.filter(t=>(t.title+(t.description||"")).includes(q));
   const decs=state.decisions.filter(d=>(d.title+(d.description||"")).includes(q));
+  const projs=(state.projects||[]).filter(p=>(p.name+(p.client||"")).includes(q));
   view.innerHTML=`<div class="rise"><h1 class="page" style="font-size:22px">نتیجه جست‌وجوی «${esc(q)}»</h1>
+  ${projs.length?`<div class="section-title"><h2>پروژه‌ها</h2></div><div class="grid2">${projs.map(projectCard).join("")}</div>`:""}
   ${teams.length?`<div class="section-title"><h2>تیم‌ها</h2></div><div class="grid2">${teams.map(teamCard).join("")}</div>`:""}
   ${tasks.length?`<div class="section-title"><h2>کارها</h2></div><div style="display:grid;gap:10px">${tasks.map(taskCard).join("")}</div>`:""}
   ${decs.length?`<div class="section-title"><h2>تصمیم‌ها</h2></div><div style="display:grid;gap:10px">${decs.map(decisionCard).join("")}</div>`:""}
-  ${!teams.length&&!tasks.length&&!decs.length?emptyState("search","چیزی پیدا نشد","عبارت دیگری را امتحان کنید."):""}
+  ${!teams.length&&!tasks.length&&!decs.length&&!projs.length?emptyState("search","چیزی پیدا نشد","عبارت دیگری را امتحان کنید."):""}
   </div>`;
 }
+
+/* projects (merged from My Projects) */
+function projName(id){const p=(state.projects||[]).find(x=>x.id===id);return p?p.name:"";}
+function pChip(st){const m={"جدید":"var(--surface-alt)|var(--accent-deep)","در حال انجام":"var(--green-bg)|var(--green)","در انتظار":"var(--amber-bg)|var(--amber)","تکمیل‌شده":"var(--green-bg)|var(--green)","لغوشده":"var(--red-bg)|var(--red)"};const[bg,fg]=(m[st]||m["جدید"]).split("|");return `<span class="chip" style="background:${bg};color:${fg}">${esc(st)}</span>`;}
+function projectCard(p){
+  const ts=p.tasks||[],done=ts.filter(t=>t.done).length,pc=ts.length?Math.round(done/ts.length*100):0;
+  const linked=state.tasks.filter(t=>t.projectId===p.id&&t.status!=="done");
+  return `<button class="card team-card" onclick="openProject(${p.id})">
+   <div class="team-head"><div class="team-tile">${icon("folder",24)}</div>
+   <div style="flex:1;min-width:0"><div class="team-name">${esc(p.name)}</div><div class="team-en">${esc(p.client||"")}</div></div>${pChip(p.status)}</div>
+   ${p.nextStep?`<div style="font-size:14px;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>قدم بعدی:</strong> ${esc(p.nextStep)}</div>`:""}
+   ${ts.length?progressBar(pc):""}
+   <div class="dim" style="font-size:12px;margin-top:8px">${p.deliveryDate?"تحویل: "+esc(p.deliveryDate)+" · ":""}${p.amount?"مبلغ: "+esc(p.amount)+" · ":""}${esc(p.settlement||"")}${linked.length?" · دست تیم "+esc(teamName(linked[0].teamSlug)):""}</div></button>`;
+}
+function renderProjects(){
+  const all=state.projects||[];
+  const list=projFilter?all.filter(p=>p.status===projFilter):all;
+  view.innerHTML=`<div class="rise"><div style="display:flex;justify-content:space-between;align-items:center"><h1 class="page">پروژه‌ها</h1>
+  <button class="btn-primary" onclick="openWizard()">پروژه جدید</button></div>
+  <div class="tabs" style="margin-top:14px"><button class="${!projFilter?"on":""}" onclick="projFilter='';render()">همه · ${fa(all.length)}</button>
+  ${PSTATUSES.map(st=>`<button class="${projFilter===st?"on":""}" onclick="projFilter='${st}';render()">${st} · ${fa(all.filter(p=>p.status===st).length)}</button>`).join("")}</div>
+  ${list.length?`<div class="grid2" style="margin-top:14px">${list.map(projectCard).join("")}</div>`
+   :emptyState("folder",all.length?"پروژه‌ای با این وضعیت نیست":"هنوز پروژه‌ای ثبت نشده","اولین پروژه را با ویزارد بسازید.",`<button class="btn-primary" onclick="openWizard()">ساختن اولین پروژه</button>`)}
+  </div>`;
+}
+function openProject(id){projId=id;render();window.scrollTo(0,0);}
+function renderProject(){
+  const p=(state.projects||[]).find(x=>x.id===projId);
+  if(!p){projId=null;render();return;}
+  const linked=state.tasks.filter(t=>t.projectId===p.id);
+  const decs=state.decisions.filter(d=>d.projectId===p.id);
+  const ts=p.tasks||[],done=ts.filter(t=>t.done).length;
+  view.innerHTML=`<div class="rise">
+  <button class="btn-ghost" style="margin-bottom:14px" onclick="projId=null;tab='projects';render()">${icon("arrowR",17)} بازگشت به پروژه‌ها</button>
+  <div class="card" style="padding:20px">
+    <div class="team-head"><div class="team-tile" style="width:60px;height:60px;border-radius:18px">${icon("folder",30)}</div>
+    <div style="flex:1"><h1 style="font-size:24px;margin:0">${esc(p.name)}</h1><div class="team-en" style="font-size:13px">${esc(p.client||"")}</div></div>${pChip(p.status)}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px">
+      <div style="background:var(--surface-alt);border-radius:12px;padding:12px"><div class="dim" style="font-size:12px">تاریخ تحویل</div><strong>${esc(p.deliveryDate||"—")}</strong></div>
+      <div style="background:var(--surface-alt);border-radius:12px;padding:12px"><div class="dim" style="font-size:12px">مبلغ</div><strong>${esc(p.amount||"—")}</strong></div>
+      <div style="background:var(--surface-alt);border-radius:12px;padding:12px"><div class="dim" style="font-size:12px">تسویه</div><strong>${esc(p.settlement||"—")}</strong></div>
+      <div style="background:var(--surface-alt);border-radius:12px;padding:12px"><div class="dim" style="font-size:12px">پیشرفت کارها</div><strong>${fa(done)} از ${fa(ts.length)}</strong></div>
+    </div>
+    ${p.nextStep?`<div style="background:var(--surface-alt);border-radius:12px;padding:12px;margin-top:12px"><strong>قدم بعدی:</strong> ${esc(p.nextStep)}</div>`:""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">
+      <button class="btn-primary" style="flex:1;min-width:150px" onclick="openSend(${p.id})">بفرست به تیم</button>
+      <button class="btn-ghost" style="flex:1;min-width:120px" onclick="openEditProject(${p.id})">${icon("pencil",16)} ویرایش</button>
+      <button class="btn-ghost" style="color:var(--red)" onclick="delProject(${p.id})">${icon("trash",16)} حذف</button>
+    </div>
+  </div>
+  <div class="section-title"><h2>کارهای پروژه</h2></div>
+  <div class="card" style="padding:16px">
+    ${ts.length?ts.map((t,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <input type="checkbox" ${t.done?"checked":""} onchange="toggleProjTask(${p.id},${i})" style="width:20px;height:20px;accent-color:var(--accent)">
+      <span style="flex:1;${t.done?"text-decoration:line-through;color:var(--dim)":""}">${esc(t.text)}</span>
+      <button class="btn-ghost icon-btn" style="color:var(--red)" onclick="delProjTask(${p.id},${i})">${icon("trash",15)}</button></div>`).join("")
+      :`<p class="dim" style="margin:0">کاری ثبت نشده.</p>`}
+    <div style="display:flex;gap:8px;margin-top:12px"><input id="newPTask" class="field" placeholder="کار جدید…" style="flex:1">
+    <button class="btn-primary" onclick="addProjTask(${p.id})">افزودن</button></div>
+  </div>
+  <div class="section-title"><h2>کارهای تیم‌ها روی این پروژه</h2></div>
+  ${linked.length?`<div style="display:grid;gap:10px">${linked.map(t=>`<div><div class="dim" style="font-size:12px;font-weight:700;margin-bottom:4px">${esc(teamName(t.teamSlug))} · ${COLS.find(c=>c[0]===t.status)[1]}</div>${taskCard(t)}</div>`).join("")}</div>`
+    :emptyState("users","هنوز به تیمی فرستاده نشده","با «بفرست به تیم» پروژه را به یک تیم بسپارید.")}
+  ${decs.length?`<div class="section-title"><h2>تصمیم‌های این پروژه</h2></div><div style="display:grid;gap:10px">${decs.map(decisionCard).join("")}</div>`:""}
+  <div class="section-title"><h2>یادداشت‌ها</h2></div>
+  <div class="card" style="padding:16px">
+    ${(p.notes||[]).length?p.notes.map((n,i)=>`<div style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)"><div style="flex:1"><div style="line-height:1.9">${esc(n.text)}</div><div class="dim" style="font-size:12px">${dt(n.createdAt)}</div></div>
+      <button class="btn-ghost icon-btn" style="color:var(--red)" onclick="delProjNote(${p.id},${i})">${icon("trash",15)}</button></div>`).join(""):`<p class="dim" style="margin:0">یادداشتی نیست.</p>`}
+    <div style="display:flex;gap:8px;margin-top:12px"><input id="newPNote" class="field" placeholder="یادداشت جدید…" style="flex:1">
+    <button class="btn-primary" onclick="addProjNote(${p.id})">افزودن</button></div>
+  </div>
+  <div class="section-title"><h2>لینک‌ها</h2></div>
+  <div class="card" style="padding:16px">
+    ${(p.links||[]).length?p.links.map((l,i)=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+      <a href="${esc(l.url)}" target="_blank" rel="noopener" style="flex:1;color:var(--accent-deep);font-weight:700">${esc(l.title||l.url)}</a>
+      <button class="btn-ghost icon-btn" style="color:var(--red)" onclick="delProjLink(${p.id},${i})">${icon("trash",15)}</button></div>`).join(""):`<p class="dim" style="margin:0">لینکی نیست.</p>`}
+    <div style="display:grid;gap:8px;margin-top:12px"><input id="newPLinkT" class="field" placeholder="عنوان لینک">
+    <div style="display:flex;gap:8px"><input id="newPLinkU" class="field" placeholder="https://…" style="flex:1" dir="ltr">
+    <button class="btn-primary" onclick="addProjLink(${p.id})">افزودن</button></div></div>
+  </div></div>`;
+}
+async function putProject(id,patch){const p=(state.projects||[]).find(x=>x.id===id);await act(()=>api("/api/projects/"+id,{method:"PUT",body:JSON.stringify({...p,...patch})}));}
+async function toggleProjTask(id,i){const p=state.projects.find(x=>x.id===id);const ts=p.tasks.map((t,j)=>j===i?{...t,done:!t.done}:t);await putProject(id,{tasks:ts});}
+async function delProjTask(id,i){const p=state.projects.find(x=>x.id===id);await putProject(id,{tasks:p.tasks.filter((_,j)=>j!==i)});}
+async function addProjTask(id){const v=newPTask.value.trim();if(!v)return;const p=state.projects.find(x=>x.id===id);await putProject(id,{tasks:[...(p.tasks||[]),{id:Date.now(),text:v,done:false}]});}
+async function addProjNote(id){const v=newPNote.value.trim();if(!v)return;const p=state.projects.find(x=>x.id===id);await putProject(id,{notes:[{id:Date.now(),text:v,createdAt:new Date().toISOString()},...(p.notes||[])]});}
+async function delProjNote(id,i){const p=state.projects.find(x=>x.id===id);await putProject(id,{notes:p.notes.filter((_,j)=>j!==i)});}
+async function addProjLink(id){const u=newPLinkU.value.trim();if(!u)return;const p=state.projects.find(x=>x.id===id);await putProject(id,{links:[...(p.links||[]),{id:Date.now(),title:newPLinkT.value.trim()||u,url:u}]});}
+async function delProjLink(id,i){const p=state.projects.find(x=>x.id===id);await putProject(id,{links:p.links.filter((_,j)=>j!==i)});}
+function delProject(id){
+  sheet.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>حذف پروژه</h2>
+  <button class="btn-ghost" onclick="dlg.close()">${icon("x",20)}</button></div>
+  <p class="dim">این پروژه برای همیشه حذف می‌شود.</p>
+  <div class="foot"><button class="btn-danger" onclick="confirmDelProject(${id})">بله، حذف کن</button>
+  <button class="btn-ghost" onclick="dlg.close()">انصراف</button></div>`;dlg.showModal();
+}
+async function confirmDelProject(id){dlg.close();projId=null;tab="projects";await act(()=>api("/api/projects/"+id,{method:"DELETE"}));}
+function openSend(id){
+  sheet.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>بفرست به تیم</h2>
+  <button class="btn-ghost" onclick="dlg.close()">${icon("x",20)}</button></div>
+  <label>تیم مسئول</label><select id="sTeam" class="field">${state.teams.filter(x=>x.kind!=="locked").map(x=>`<option value="${x.slug}">${esc(x.nameFa)}</option>`).join("")}</select>
+  <label>اولویت</label><select id="sPri" class="field"><option value="normal">عادی</option><option value="high">فوری</option><option value="low">کم‌اهمیت</option></select>
+  <p class="dim" style="font-size:13px;line-height:1.9">پروژه با جزئیاتش به صورت کار در کانبان تیم ثبت و به سایدچت همان تیم تحویل داده می‌شود.</p>
+  <div class="foot"><button class="btn-primary" onclick="sendProject(${id})">فرستادن</button>
+  <button class="btn-ghost" onclick="dlg.close()">انصراف</button></div>`;dlg.showModal();
+}
+async function sendProject(id){const teamSlug=sTeam.value,priority=sPri.value;dlg.close();await act(()=>api("/api/projects/"+id+"/send",{method:"POST",body:JSON.stringify({teamSlug,priority})}));}
+function openEditProject(id){
+  const p=state.projects.find(x=>x.id===id);
+  sheet.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>ویرایش پروژه</h2>
+  <button class="btn-ghost" onclick="dlg.close()">${icon("x",20)}</button></div>
+  <label>نام پروژه</label><input id="eName" class="field" value="${esc(p.name)}">
+  <label>کارفرما</label><input id="eClient" class="field" value="${esc(p.client||"")}">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+   <div><label>وضعیت</label><select id="eStatus" class="field">${PSTATUSES.map(st=>`<option ${p.status===st?"selected":""}>${st}</option>`).join("")}</select></div>
+   <div><label>تاریخ تحویل (شمسی)</label><input id="eDate" class="field" value="${esc(p.deliveryDate||"")}" placeholder="۱۴۰۵/۰۹/۰۴"></div>
+   <div><label>مبلغ</label><input id="eAmount" class="field" value="${esc(p.amount||"")}"></div>
+   <div><label>تسویه</label><select id="eSettle" class="field">${PSETTLE.map(st=>`<option ${p.settlement===st?"selected":""}>${st}</option>`).join("")}</select></div>
+  </div>
+  <label>قدم بعدی</label><input id="eNext" class="field" value="${esc(p.nextStep||"")}">
+  <p class="err" id="eErr"></p>
+  <div class="foot"><button class="btn-primary" onclick="saveEditProject(${id})">ذخیره</button>
+  <button class="btn-ghost" onclick="dlg.close()">انصراف</button></div>`;dlg.showModal();
+}
+async function saveEditProject(id){
+  if(!eName.value.trim()){eErr.textContent="نام پروژه لازم است.";return;}
+  const patch={name:eName.value.trim(),client:eClient.value.trim(),status:eStatus.value,deliveryDate:eDate.value.trim(),amount:eAmount.value.trim(),settlement:eSettle.value,nextStep:eNext.value.trim()};
+  dlg.close();await putProject(id,patch);
+}
+let wiz={step:1,data:{}};
+function openWizard(){wiz={step:1,data:{name:"",client:"",status:"جدید",deliveryDate:"",amount:"",settlement:"تسویه‌نشده",nextStep:"",tasksText:"",note:"",linkTitle:"",linkUrl:""}};renderWizard();dlg.showModal();}
+function wizCollect(){
+  const d=wiz.data,g=id=>{const el=document.getElementById(id);return el?el.value.trim():undefined;};
+  if(wiz.step===1){d.name=g("wName")??d.name;d.client=g("wClient")??d.client;}
+  if(wiz.step===2){d.status=g("wStatus")??d.status;d.deliveryDate=g("wDate")??d.deliveryDate;}
+  if(wiz.step===3){d.amount=g("wAmount")??d.amount;d.settlement=g("wSettle")??d.settlement;}
+  if(wiz.step===4){d.nextStep=g("wNext")??d.nextStep;d.tasksText=g("wTasks")??d.tasksText;}
+  if(wiz.step===5){d.note=g("wNote")??d.note;d.linkTitle=g("wLinkT")??d.linkTitle;d.linkUrl=g("wLinkU")??d.linkUrl;}
+}
+function renderWizard(){
+  const d=wiz.data,titles=["اطلاعات پایه","وضعیت و تحویل","مبلغ و تسویه","قدم بعدی و کارهای اول","یادداشت و لینک","بازبینی و ساخت"];
+  let body="";
+  if(wiz.step===1)body=`<label>نام پروژه *</label><input id="wName" class="field" value="${esc(d.name)}"><label>کارفرما</label><input id="wClient" class="field" value="${esc(d.client)}">`;
+  if(wiz.step===2)body=`<label>وضعیت</label><select id="wStatus" class="field">${PSTATUSES.map(st=>`<option ${d.status===st?"selected":""}>${st}</option>`).join("")}</select><label>تاریخ تحویل (شمسی)</label><input id="wDate" class="field" value="${esc(d.deliveryDate)}" placeholder="۱۴۰۵/۰۹/۰۴">`;
+  if(wiz.step===3)body=`<label>مبلغ</label><input id="wAmount" class="field" value="${esc(d.amount)}" placeholder="مثلاً ۵۰ میلیون تومان"><label>تسویه</label><select id="wSettle" class="field">${PSETTLE.map(st=>`<option ${d.settlement===st?"selected":""}>${st}</option>`).join("")}</select>`;
+  if(wiz.step===4)body=`<label>قدم بعدی</label><input id="wNext" class="field" value="${esc(d.nextStep)}"><label>کارهای اول (هر خط یک کار)</label><textarea id="wTasks" class="field" rows="4">${esc(d.tasksText)}</textarea>`;
+  if(wiz.step===5)body=`<label>یادداشت</label><textarea id="wNote" class="field" rows="3">${esc(d.note)}</textarea><label>عنوان لینک</label><input id="wLinkT" class="field" value="${esc(d.linkTitle)}"><label>آدرس لینک</label><input id="wLinkU" class="field" value="${esc(d.linkUrl)}" dir="ltr" placeholder="https://…">`;
+  if(wiz.step===6)body=`<div style="background:var(--surface-alt);border-radius:12px;padding:14px;line-height:2.1;font-size:14px">
+    <div><strong>نام:</strong> ${esc(d.name)}</div><div><strong>کارفرما:</strong> ${esc(d.client||"—")}</div>
+    <div><strong>وضعیت:</strong> ${esc(d.status)} · <strong>تحویل:</strong> ${esc(d.deliveryDate||"—")}</div>
+    <div><strong>مبلغ:</strong> ${esc(d.amount||"—")} · <strong>تسویه:</strong> ${esc(d.settlement)}</div>
+    <div><strong>قدم بعدی:</strong> ${esc(d.nextStep||"—")}</div></div>`;
+  sheet.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>پروژه جدید</h2>
+  <button class="btn-ghost" onclick="dlg.close()">${icon("x",20)}</button></div>
+  <div style="display:flex;gap:4px;margin:12px 0">${titles.map((_,i)=>`<div style="flex:1;height:5px;border-radius:99px;background:${i<wiz.step?"var(--accent)":"var(--border)"}"></div>`).join("")}</div>
+  <div class="dim" style="font-size:13px;margin-bottom:8px">مرحله ${fa(wiz.step)} از ${fa(6)} · ${titles[wiz.step-1]}</div>
+  ${body}<p class="err" id="wErr"></p>
+  <div class="foot">${wiz.step<6?`<button class="btn-primary" onclick="wizNext()">ادامه ${icon("arrowL",15)}</button>`
+    :`<button class="btn-primary" onclick="wizCreate()">ساختن پروژه</button>`}
+  ${wiz.step>1?`<button class="btn-ghost" onclick="wizCollect();wiz.step--;renderWizard()">بازگشت</button>`
+    :`<button class="btn-ghost" onclick="dlg.close()">انصراف</button>`}</div>`;
+}
+function wizNext(){wizCollect();if(wiz.step===1&&!wiz.data.name){wErr.textContent="نام پروژه لازم است.";return;}wiz.step++;renderWizard();}
+async function wizCreate(){
+  const d=wiz.data;
+  const payload={name:d.name,client:d.client,status:d.status,deliveryDate:d.deliveryDate,amount:d.amount,settlement:d.settlement,nextStep:d.nextStep,
+   tasks:d.tasksText.split("\n").map(x=>x.trim()).filter(Boolean).map((text,i)=>({id:Date.now()+i,text,done:false})),
+   notes:d.note?[{id:Date.now(),text:d.note,createdAt:new Date().toISOString()}]:[],
+   links:d.linkUrl?[{id:Date.now(),title:d.linkTitle||d.linkUrl,url:d.linkUrl}]:[]};
+  dlg.close();tab="projects";await act(()=>api("/api/projects",{method:"POST",body:JSON.stringify(payload)}));
+}
+
 /* actions */
 let dragId=null;
 async function refresh(){await load();renderAll();}
@@ -484,6 +663,7 @@ function openDecision(presetTeam){
   sheet.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><h2>تصمیم جدید</h2>
   <button class="btn-ghost" onclick="dlg.close()">${icon("x",20)}</button></div>
   <label>از طرف تیم</label><select id="dTeam" class="field">${state.teams.filter(x=>x.kind!=="locked").map(x=>`<option value="${x.slug}" ${presetTeam===x.slug?"selected":""}>${esc(x.nameFa)}</option>`).join("")}</select>
+  <label>پروژه مرتبط (اختیاری)</label><select id="dProj" class="field"><option value="">بدون پروژه</option>${(state.projects||[]).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>
   <label>موضوع تصمیم</label><input id="dTitle" class="field">
   <label>خلاصه و گزینه‌ها</label><textarea id="dDesc" class="field" rows="4"></textarea>
   <p class="err" id="dErr"></p>
@@ -493,7 +673,7 @@ function openDecision(presetTeam){
 }
 async function saveDecision(){
   if(!dTitle.value.trim()){dErr.textContent="موضوع تصمیم لازم است.";return;}
-  const payload={title:dTitle.value.trim(),description:dDesc.value.trim(),teamSlug:dTeam.value};
+  const payload={title:dTitle.value.trim(),description:dDesc.value.trim(),teamSlug:dTeam.value,projectId:dProj.value?Number(dProj.value):null};
   dlg.close();
   await act(()=>api("/api/decisions",{method:"POST",body:JSON.stringify(payload)}));
 }
