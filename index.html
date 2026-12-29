@@ -115,7 +115,7 @@ h1.page{font-size:25px;margin:10px 0 4px}
 .seg-toggle button{border:0;background:transparent;border-radius:9px;padding:6px 14px;font-size:13px;font-weight:700;color:var(--dim);min-height:34px}
 .seg-toggle button.on{background:var(--surface);color:var(--accent-deep);box-shadow:var(--shadow)}
 /* org map */
-.orgmap{position:relative;height:512px}
+.orgmap{position:relative;height:768px}
 .orgmap svg.wires{position:absolute;inset:0;width:100%;height:100%}
 .org-card{position:absolute;width:min(188px,23.5%);transform:translateX(50%);background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:12px 13px;text-align:start;transition:.15s}
 .org-card:hover{border-color:var(--accent);transform:translateX(50%) translateY(-2px)}
@@ -128,7 +128,7 @@ h1.page{font-size:25px;margin:10px 0 4px}
 .org-card .prog{display:flex;align-items:center;gap:8px;margin-top:6px}
 .org-card .prog .track{flex:1;height:6px}
 .org-card .prog b{font-size:12px;color:var(--dim)}
-.council-card{position:absolute;left:50%;top:208px;transform:translateX(-50%);width:204px;background:var(--surface);border:1.5px solid var(--accent);border-radius:20px;box-shadow:0 12px 32px rgba(8,164,164,.20);padding:18px 16px 14px;text-align:center;z-index:2}
+.council-card{position:absolute;left:50%;top:348px;transform:translateX(-50%);width:204px;background:var(--surface);border:1.5px solid var(--accent);border-radius:20px;box-shadow:0 12px 32px rgba(8,164,164,.20);padding:18px 16px 14px;text-align:center;z-index:2}
 .council-card:hover{transform:translateX(-50%) translateY(-2px)}
 .council-card .tile{width:56px;height:56px;border-radius:50%;background:var(--accent-soft);color:var(--accent-deep);display:flex;align-items:center;justify-content:center;margin:0 auto 8px}
 .council-card .nm{font-family:Peyda;font-size:18px}
@@ -310,6 +310,10 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
 .msg.msg-task{border:2px solid rgba(255,255,255,.65);box-shadow:0 8px 20px rgba(8,164,164,.35);cursor:pointer}
 .msg.msg-task .task-tag{display:inline-block;background:rgba(255,255,255,.25);border-radius:999px;padding:0 9px;font-size:11px;font-weight:700;margin-inline-start:6px}
 .task-card{cursor:pointer}
+.chat-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:12px;padding:11px;border-radius:12px;background:linear-gradient(135deg,#0bb5b5,#078f8f);color:#fff;font-weight:700;font-size:14.5px;box-shadow:0 6px 16px rgba(8,164,164,.30);cursor:pointer;text-align:center}
+.chat-btn:hover{filter:brightness(1.07)}
+.chat-btn.compact{margin-top:8px;padding:7px;font-size:13px;border-radius:10px;min-height:34px}
+.m-team{flex-wrap:wrap}.m-team .chat-btn{flex-basis:100%}
 .chat-send textarea{flex:1;resize:vertical}
 .report-card{padding:18px}
 .report-card h3{font-size:17px;margin:0}
@@ -456,7 +460,8 @@ const ICONS={
  checkCircle:'<circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>',
  chevL:'<path d="m15 6-6 6 6 6"/>',
  minus:'<path d="M5 12h14"/>',
- logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+ chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
 };
 
 const icon=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.activity}</svg>`;
@@ -547,7 +552,7 @@ function teamCard(t){
     <div style="flex:1;min-width:0"><div class="team-name">${esc(t.nameFa)}</div><div class="team-en">${esc(t.nameEn)}</div></div>${statusChip(t)}</div>
     <div style="font-size:14px;margin-top:12px;min-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" class="${t.currentTask?"":"dim"}">${esc(t.currentTask||"کاری در دست ندارد")}</div>
     ${progressBar(t.progress,c)}
-    <div class="dim" style="font-size:12px;margin-top:8px">${meta}</div></button>`;
+    <div class="dim" style="font-size:12px;margin-top:8px">${meta}</div>${chatBtn(t.slug)}</button>`;
 }
 function orgCard(t,x,y){
   const s=statusInfo(t),c=tColor(t);
@@ -556,9 +561,10 @@ function orgCard(t,x,y){
     <span><span class="nm">${esc(t.nameFa)}</span><span class="st"><span class="dot" style="background:${s.color}"></span>${s.label}</span></span></div>
     <div class="cur">${esc(t.currentTask||"کاری در دست ندارد")}</div>
     <div class="prog"><div class="track"><div class="fill" style="width:${Number(t.progress)||0}%;background:${c}"></div></div><b>${fa(t.progress)}٪</b></div>
+    ${chatBtn(t.slug,null,true)}
   </button>`;
 }
-const ORG_POS={marketing:[12,0],operations:[37,0],product:[63,0],ideation:[88,0],legal:[12,128],branding:[63,116],"design-dev":[88,128],feasibility:[12,280],growth:[88,280],"business-dev":[63,384],finance:[37,384]};
+const ORG_POS={marketing:[12,0],operations:[37,0],product:[63,0],ideation:[88,0],legal:[12,176],branding:[63,164],"design-dev":[88,176],feasibility:[12,400],growth:[88,400],"business-dev":[63,592],finance:[37,592]};
 function orgMap(){
   const council=state.teams.find(t=>t.kind==="council");
   const teams=state.teams.filter(t=>t.kind==="team");
@@ -566,9 +572,9 @@ function orgMap(){
     return `<div class="org-list">${council?teamCard(council):""}${teams.map(teamCard).join("")}</div>`;
   }
   const wires=teams.map(t=>{const p=ORG_POS[t.slug]||[50,6];const x=(100-p[0])*10,y=p[1]+46,c=tColor(t);
-    return `<path d="M500 296 C ${500+(x-500)*.45} 296, ${x-(x-500)*.25} ${y}, ${x} ${y}" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="5 5" opacity=".55"/>`;}).join("");
+    return `<path d="M500 459 C ${500+(x-500)*.45} 459, ${x-(x-500)*.25} ${y}, ${x} ${y}" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="5 5" opacity=".55"/>`;}).join("");
   const faces=["#08a4a4","#f59e0b","#8b5cf6"].map((c,i)=>`<span style="background:${c}">${"رضا"[i]||"ن"}</span>`).join("");
-  return `<div class="orgmap"><svg class="wires" viewBox="0 0 1000 512" preserveAspectRatio="none">${wires}</svg>
+  return `<div class="orgmap"><svg class="wires" viewBox="0 0 1000 768" preserveAspectRatio="none">${wires}</svg>
     ${teams.map(t=>{const p=ORG_POS[t.slug]||[50,6];return orgCard(t,p[0],p[1]);}).join("")}
     ${council?`<button class="council-card" onclick="openTeam('${council.slug}')">
       <span class="tile">${icon("users",28)}</span>
@@ -576,6 +582,7 @@ function orgMap(){
       <p>تصمیم‌گیری و هدایت کلان</p>
       <span class="meta"><span class="faces">${faces}</span>${fa(council.members)} عضو
       <span class="dot" style="background:${statusInfo(council).color}"></span>${statusInfo(council).label}</span>
+      ${chatBtn(council.slug,null,true)}
     </button>`:""}
   </div>`;
 }
@@ -601,7 +608,9 @@ function tradingCard(){
       <div><span>پی‌ان‌ال</span><b>—</b></div>
       <div><span>ریسک</span><b>—</b></div>
     </div>
-    <button class="btn-ghost" style="width:100%;margin-top:14px" onclick="openTeam('trading')">مشاهده تیم تریدینگ ${icon("arrowL",16)}</button>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn-primary" data-chat-btn="trading" style="flex:1" onclick="openTeamChat('trading')">${icon("chat",18)}چت با تیم</button>
+      <button class="btn-ghost" style="flex:1" onclick="openTeam('trading')">مشاهده تیم تریدینگ ${icon("arrowL",16)}</button></div>
   </section>`;
 }
 function auditCard(){
@@ -627,7 +636,9 @@ function auditCard(){
           stroke-dasharray="${circ*pct/100} ${circ}" transform="rotate(-90 52 52)"/></svg>
         <div class="ctr"><b>${fa(pct)}٪</b><span>${statusInfo(t).label}</span></div></div>
     </div>
-    <button class="btn-ghost" style="width:100%;margin-top:14px" onclick="openTeam('website-audit')">مشاهده گزارش کامل ${icon("arrowL",16)}</button>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn-primary" data-chat-btn="website-audit" style="flex:1" onclick="openTeamChat('website-audit')">${icon("chat",18)}چت با تیم</button>
+      <button class="btn-ghost" style="flex:1" onclick="openTeam('website-audit')">مشاهده گزارش کامل ${icon("arrowL",16)}</button></div>
   </section>`;
 }
 function warCard(){
@@ -635,13 +646,13 @@ function warCard(){
     <div class="lockring">${icon("lock",32)}</div>
     <div class="closed">برای خودت باز است</div>
     <p>گفت‌وگوی دوطرفه، فقط برای خودت</p>
-    <button onclick="openTeam('war-room')">${icon("lock",16)}ورود به اتاق جنگ</button>
+    <button data-chat-btn="war-room" style="background:rgba(8,164,164,.35);font-size:15px" onclick="openTeamChat('war-room')">${icon("chat",17)}چت اتاق جنگ</button>
   </section>`;
 }
 function renderWarRoom(){
   view.innerHTML=`<div class="rise">
   <button class="btn-ghost" style="margin-bottom:14px" onclick="teamSlug=null;pinnedTaskId=null;tab='home';renderAll()">${icon("arrowR",17)} بازگشت</button>
-  <section class="war-entry">
+  <section class="war-entry" id="teamChatSection">
     <div class="lockring">${icon("lock",38)}</div>
     <h1>اتاق جنگ</h1>
     <div class="sub">فضای محرمانه مدیران</div>
@@ -830,6 +841,7 @@ function renderHomeMobile(){
       <span class="cur">${esc(t.currentTask||"کاری در دست ندارد")}</span>
       ${progressBar(t.progress,c)}</span>
       <span class="pct">${fa(t.progress)}٪<span class="chev">${icon("chevL",17)}</span></span>
+      ${chatBtn(t.slug)}
     </button>`;}).join("")}
     ${tradingCard()}${auditCard()}${warCard()}
   </div></div>`;
@@ -880,6 +892,7 @@ function renderToday(){
         <button class="card team-card" onclick="openTeam('${t.slug}')">
           <div class="team-head">${teamTile(t,44,22)}<div style="flex:1;min-width:0"><div class="team-name" style="font-size:16px">${esc(t.nameFa)}</div>
           <div class="dim" style="font-size:13px">${reasons.map(esc).join(" · ")}</div></div>${statusChip(t)}</div>
+          ${chatBtn(t.slug)}
         </button>`).join("")}</div>`
         :emptyState("checkCircle","هیچ تیمی گیر نکرده","تیمی در انتظار یا منتظر تصمیم شما نیست.")}</section>
   </div></div>`;
@@ -974,6 +987,16 @@ function scrollChatIntoView(){
     const cb=document.getElementById("chatBox")||document.getElementById("warChatBox");
     if(cb)cb.scrollTop=cb.scrollHeight;
   });
+}
+function chatBtn(slug,label,compact){
+  return `<span class="chat-btn${compact?" compact":""}" role="button" data-chat-btn="${slug}" onclick="event.stopPropagation();openTeamChat('${slug}')">${icon("chat",compact?16:18)}${label||"چت با تیم"}</span>`;
+}
+function openTeamChat(slug){
+  pinnedTaskId=null;teamSlug=slug;projId=null;query="";tab="teams";
+  ["search","searchM"].forEach(sid=>{const el=document.getElementById(sid);if(el)el.value="";});
+  renderAll();scrollChatIntoView();
+  setTimeout(()=>{const ta=document.getElementById(slug==="war-room"?"warMsg":"chatMsg");
+    if(ta)ta.focus({preventScroll:true});},520);
 }
 function openTaskThread(id){
   const task=state.tasks.find(x=>x.id===id);if(!task)return;
