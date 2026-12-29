@@ -592,9 +592,20 @@ function renderWarRoom(){
     <h1>اتاق جنگ</h1>
     <div class="sub">فضای محرمانه مدیران</div>
     <p class="rule">بحث‌های اتاق جنگ روی تیم‌ها و سایدچت‌های دیگر هیچ تأثیری ندارند و هیچ‌جا استفاده نمی‌شوند، مگر با دستور خودت.</p>
-    <p class="where">گفت‌وگو داخل سایدچت «War Room» انجام می‌شود و محتوایش اینجا نمایش داده نمی‌شود. برای ورود، از فهرست چت‌ها سایدچت War Room را باز کن.</p>
-    <button class="enter" onclick="teamSlug=null;tab='home';renderAll()">${icon("lock",18)}ورود از سایدچت War Room</button>
+    <p class="where">پیامت را همین‌جا بنویس؛ خودکار به سایدچت «War Room» می‌رود و ادامه بحث آنجاست. محتوای بحث اینجا نمایش داده و ذخیره نمی‌شود.</p>
+    <textarea id="warMsg" rows="4" placeholder="پیام به اتاق جنگ…" style="width:100%;max-width:520px;margin:0 auto 12px;display:block;background:rgba(8,164,164,.08);border:1px solid rgba(127,227,227,.4);border-radius:14px;color:#eaffff;padding:13px;font:inherit;resize:vertical"></textarea>
+    <button class="enter" id="warSend" onclick="sendWar()">${icon("lock",18)}فرستادن به اتاق جنگ</button>
+    <p id="warOk" style="color:#7fe3e3;font-size:13.5px;margin:14px 0 0;display:none">پیام به اتاق جنگ فرستاده شد؛ ادامه بحث آنجاست.</p>
   </section></div>`;
+}
+async function sendWar(){
+  const ta=document.getElementById("warMsg"),btn=document.getElementById("warSend"),ok=document.getElementById("warOk");
+  const text=ta.value.trim(); if(!text){ta.focus();return;}
+  btn.disabled=true;
+  try{await api("/api/warroom/message",{method:"POST",body:JSON.stringify({text})});
+    ta.value="";ok.style.display="block";}
+  catch(e){ok.style.display="block";ok.textContent="فرستاده نشد؛ دوباره تلاش کن.";}
+  btn.disabled=false;
 }
 function taskCard(t){
   const idx=COLS.findIndex(c=>c[0]===t.status);
