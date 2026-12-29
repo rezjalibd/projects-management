@@ -641,7 +641,7 @@ function renderWizard(){
   const d=wiz.data;
   const steps=[["اطلاعات پایه","اسم پروژه، کارفرما و اینکه پروژه درباره‌ی چیست."],["وضعیت و زمان تحویل","پروژه الان در چه وضعی است و کی باید تحویلش بدهی؟ این مهم‌ترین قدم است."],["مبلغ و تسویه","مبلغ قرارداد و شرایط تسویه؛ همان‌طور که توافق کرده‌ای بنویس."],["قدم بعدی و کارهای اول","مهم‌ترین قدم بعدی و کارهایی که همین اول باید انجام شوند."],["یادداشت و لینک‌ها","هر نکته‌ی مهم و لینک‌های مرتبط را همین حالا ثبت کن تا گم نشوند."],["بازبینی و ساخت","یک نگاه نهایی؛ اگر چیزی اشتباه بود برگرد و درستش کن."]];
   let body="";
-  if(wiz.step===1)body=`<label>نام پروژه *</label><input id="wName" class="field" value="${esc(d.name)}" placeholder="مثلاً: بازطراحی سایت فروشگاهی" autofocus>
+  if(wiz.step===1)body=`<label>نام پروژه *</label><input id="wName" class="field" value="${esc(d.name)}" placeholder="مثلاً: بازطراحی سایت فروشگاهی" autofocus oninput="document.getElementById('wizNameHint').style.display=this.value.trim()?'none':'block'">
     ${!d.name?`<p class="dim" style="font-size:12px">فقط همین یکی اجباری است؛ بقیه را می‌توانی بعداً کامل کنی.</p>`:""}
     <label>کارفرما / مشتری</label><input id="wClient" class="field" value="${esc(d.client)}" placeholder="اسم شخص یا شرکت">
     <label>درباره‌ی پروژه</label><textarea id="wDesc" class="field" rows="5" placeholder="هدف پروژه، دامنه‌ی کار، خروجی‌ای که باید تحویل بدهی…">${esc(d.description)}</textarea>`;
@@ -684,8 +684,8 @@ function renderWizard(){
     <div class="foot"><button class="btn-danger" onclick="dlg.close()">بله، خارج شو</button>
     <button class="btn-ghost" onclick="document.getElementById('wizConfirm').style.display='none'">نه، ادامه بده</button></div></div>
   ${body}<p class="err" id="wErr"></p>
-  ${wiz.step===1&&!d.name?`<p class="dim" style="font-size:12px">برای ادامه، اول نام پروژه را بنویس.</p>`:""}
-  <div class="foot">${wiz.step<6?`<button class="btn-primary" ${wiz.step===1&&!d.name?"disabled style='opacity:.5'":""} onclick="wizNext()">${skip?"رد کردن این گام":"گام بعد"}</button>`
+  ${wiz.step===1?`<p class="dim" id="wizNameHint" style="font-size:12px;display:${d.name?"none":"block"}">برای ادامه، اول نام پروژه را بنویس.</p>`:""}
+  <div class="foot">${wiz.step<6?`<button class="btn-primary" id="wizNextBtn" onclick="wizNext()">${skip?"رد کردن این گام":"گام بعد"}</button>`
     :`<button class="btn-primary" onclick="wizCreate()">ساخت پروژه</button>`}
   ${wiz.step>1?`<button class="btn-ghost" onclick="wizCollect();wiz.step--;renderWizard()">قبلی</button>`:""}</div>`;
 }
