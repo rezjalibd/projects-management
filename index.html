@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Projects Management</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<style>
+:root{--teal:#08A4A4;--teal-d:#067d7d;--bg:#f4f8f8;--card:#fff;--ink:#123;--mut:#678;--line:#e2ecec;--amber:#e8a13a;--red:#d9534f;--green:#2eaa6e}
+*{box-sizing:border-box;font-family:Vazirmatn,Tahoma,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink)}
+button{cursor:pointer;border:0;border-radius:12px;padding:10px 16px;font-size:15px}
+.btn{background:var(--teal);color:#fff}.btn:hover{background:var(--teal-d)}
+.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+#login{max-width:380px;margin:12vh auto;background:var(--card);padding:32px;border-radius:20px;box-shadow:0 10px 40px #0001;text-align:center}
+#login h1{font-size:22px;margin:0 0 6px}#login p{color:var(--mut)}
+.err{color:var(--red);min-height:22px}
+#app{display:none}
+.layout{display:flex;min-height:100vh}
+nav.side{width:230px;background:var(--card);border-left:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh}
+nav.side h1{font-size:18px;margin:0 6px 4px}nav.side .sub{color:var(--mut);font-size:13px;margin:0 6px 20px}
+nav.side button{display:block;width:100%;text-align:right;background:none;padding:12px;border-radius:12px;font-size:16px}
+nav.side button.on{background:#e6f5f5;color:var(--teal-d);font-weight:700}
+main{flex:1;padding:22px;max-width:1200px;margin:0 auto;width:100%}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.chip{background:var(--card);border-radius:16px;padding:18px;box-shadow:0 2px 10px #00000008}
+.chip b{font-size:28px;display:block}.chip span{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 2px 10px #00000008}
+.card h3{margin:0 0 4px;font-size:17px}.card .en{color:var(--mut);font-size:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-left:6px}
+.dot.active{background:var(--green)}.dot.waiting{background:var(--amber)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--teal)}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start}
+.col{background:#eaf2f2;border-radius:16px;padding:12px;min-height:120px}
+.col h3{margin:4px 6px 12px;font-size:16px}
+.task{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 6px #0001}
+.task .team{font-size:12px;color:var(--teal-d);font-weight:700}
+.task .row{display:flex;gap:6px;margin-top:10px}.task .row button{flex:1;padding:7px;font-size:13px}
+.dec{border-right:4px solid var(--amber)}
+.tl{border-right:2px solid var(--line);padding-right:16px}
+.tl div{margin-bottom:14px}.tl small{color:var(--mut)}
+#fab{position:fixed;bottom:92px;left:18px;width:58px;height:58px;border-radius:50%;background:var(--teal);color:#fff;font-size:28px;box-shadow:0 8px 24px #08a4a466;z-index:5}
+dialog{border:0;border-radius:18px;padding:24px;width:min(440px,92vw)}
+dialog::backdrop{background:#0006}
+dialog label{display:block;margin:12px 0 6px;color:var(--mut)}
+nav.bottom{display:none}
+.mut{color:var(--mut)}.empty{text-align:center;color:var(--mut);padding:36px}
+@media(max-width:820px){
+ nav.side{display:none}main{padding:16px 14px 96px}
+ .board{grid-template-columns:1fr}.chips{grid-template-columns:repeat(3,1fr);gap:8px}.chip{padding:12px}.chip b{font-size:22px}
+ nav.bottom{display:flex;position:fixed;bottom:0;right:0;left:0;background:var(--card);border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+ nav.bottom button{flex:1;background:none;padding:12px 2px;font-size:13px;border-radius:0}
+ nav.bottom button.on{color:var(--teal-d);font-weight:700}
+}
+</style>
+</head>
+<body>
+<div id="login">
+  <h1>Projects Management</h1><p>رمز پنل را وارد کن</p>
+  <input id="pw" type="password" placeholder="رمز پنل" autocomplete="current-password">
+  <p class="err" id="loginErr"></p>
+  <button class="btn" style="width:100%" onclick="login()">ورود</button>
+</div>
+
+<div id="app"><div class="layout">
+<nav class="side">
+  <h1>Projects Management</h1><p class="sub">دفتر مرکزی نیلای</p>
+  <div id="sideNav"></div>
+  <button onclick="logout()">خروج</button>
+</nav>
+<main>
+  <h2 id="title">خانه</h2>
+  <p class="mut" id="syncInfo"></p>
+  <section id="view"></section>
+</main>
+</div>
+<button id="fab" onclick="openTask()">+</button>
+<nav class="bottom" id="bottomNav"></nav>
+</div>
+
+<dialog id="taskDlg">
+  <h3 style="margin-top:0">کار جدید</h3>
+  <label>عنوان کار</label><input id="tTitle">
+  <label>تیم</label><select id="tTeam"></select>
+  <label>توضیح</label><textarea id="tDesc" rows="3"></textarea>
+  <p class="err" id="tErr"></p>
+  <div style="display:flex;gap:8px"><button class="btn" style="flex:1" onclick="createTask()">ثبت کار</button>
+  <button class="ghost" onclick="taskDlg.close()">انصراف</button></div>
+</dialog>
+
+<script>
+const API="https://projects-management-api.rezajalilibd.workers.dev";
+const fa=n=>Number(n||0).toLocaleString("fa-IR");
+let pw=sessionStorage.getItem("pm_pw")||"", state={teams:[],tasks:[],decisions:[],activity:[]}, tab="home";
+const TABS=[["home","خانه"],["teams","تیم‌ها"],["tasks","کارها"],["decisions","تصمیم‌ها"],["activity","فعالیت‌ها"]];
+const COLS=[["new","جدید"],["doing","در حال انجام"],["waiting_decision","منتظر تصمیم رضا"],["done","تمام‌شده"]];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,opts={}){
+  const r=await fetch(API+path,{...opts,headers:{"Content-Type":"application/json","Authorization":"Bearer "+pw,...(opts.headers||{})}});
+  if(r.status===401) throw new Error("unauthorized");
+  return r.json();
+}
+async function login(){
+  pw=document.getElementById("pw").value.trim();
+  try{ await load(); sessionStorage.setItem("pm_pw",pw); show(); }
+  catch(e){ document.getElementById("loginErr").textContent="رمز درست نیست یا ارتباط برقرار نشد."; }
+}
+function logout(){ sessionStorage.removeItem("pm_pw"); location.reload(); }
+async function load(){ const d=await api("/api/state"); state=d.state||state; }
+function show(){ document.getElementById("login").style.display="none"; document.getElementById("app").style.display="block"; renderNav(); render(); }
+function renderNav(){
+  const pend=state.decisions.filter(d=>d.status==="pending").length;
+  const html=TABS.map(([k,l])=>`<button class="${tab===k?"on":""}" onclick="go('${k}')">${l}${k==="decisions"&&pend?` (${fa(pend)})`:""}</button>`).join("");
+  sideNav.innerHTML=html; bottomNav.innerHTML=html;
+}
+function go(k){ tab=k; renderNav(); render(); window.scrollTo(0,0); }
+function teamName(slug){ const t=state.teams.find(t=>t.slug===slug); return t?t.nameFa:slug||""; }
+function render(){
+  title.textContent=TABS.find(t=>t[0]===tab)[1];
+  syncInfo.textContent=state.syncedAt?"آخرین همگام‌سازی: "+new Date(state.syncedAt).toLocaleString("fa-IR"):"";
+  const v=document.getElementById("view");
+  if(tab==="home"){
+    const doing=state.tasks.filter(t=>t.status==="doing").length;
+    const pend=state.decisions.filter(d=>d.status==="pending").length;
+    const done=state.tasks.filter(t=>t.status==="done").length;
+    v.innerHTML=`<div class="chips">
+      <div class="chip"><b>${fa(doing)}</b><span>کار در جریان</span></div>
+      <div class="chip"><b>${fa(pend)}</b><span>منتظر تصمیم شما</span></div>
+      <div class="chip"><b>${fa(done)}</b><span>کار تمام‌شده</span></div></div>
+      ${pend?`<div class="card dec"><h3>منتظر تصمیم شما</h3>${state.decisions.filter(d=>d.status==="pending").slice(0,3).map(decisionCard).join("")}</div>`:""}
+      <h3>تیم‌ها</h3><div class="grid">${state.teams.filter(t=>t.kind!=="locked").slice(0,6).map(teamCard).join("")}</div>`;
+  }
+  if(tab==="teams"){
+    v.innerHTML=`<div class="grid">${state.teams.map(teamCard).join("")}</div>`;
+  }
+  if(tab==="tasks"){
+    v.innerHTML=`<div class="board">${COLS.map(([k,l])=>`<div class="col"><h3>${l} (${fa(state.tasks.filter(t=>t.status===k).length)})</h3>${
+      state.tasks.filter(t=>t.status===k).map(taskCard).join("")||'<p class="empty">خالی</p>'}</div>`).join("")}</div>`;
+  }
+  if(tab==="decisions"){
+    const p=state.decisions.filter(d=>d.status==="pending"), r=state.decisions.filter(d=>d.status!=="pending");
+    v.innerHTML=(p.length?p.map(d=>`<div class="card dec" style="margin-bottom:12px">${decisionCard(d)}</div>`).join(""):'<p class="empty">تصمیم منتظری نیست.</p>')
+      +(r.length?`<h3>تاریخچه</h3>${r.map(d=>`<div class="card" style="margin-bottom:10px"><b>${esc(d.title)}</b> <span class="mut">${esc(d.status)}</span></div>`).join("")}`:"");
+  }
+  if(tab==="activity"){
+    v.innerHTML=state.activity.length?`<div class="tl">${state.activity.slice().reverse().map(a=>`<div><b>${esc(a.title)}</b><br><span>${esc(a.detail||"")}</span><br><small>${a.createdAt?new Date(a.createdAt).toLocaleString("fa-IR"):""}</small></div>`).join("")}</div>`:'<p class="empty">هنوز فعالیتی ثبت نشده.</p>';
+  }
+}
+function teamCard(t){
+  if(t.kind==="locked") return `<div class="card"><h3>🔒 ${esc(t.nameFa)}</h3><p class="mut">درِ بسته است؛ محتوایی نمایش داده نمی‌شود.</p></div>`;
+  const st=t.status==="active"?"فعال":t.status==="waiting"?"در انتظار":"بیکار";
+  return `<div class="card"><h3><span class="dot ${esc(t.status)}"></span>${esc(t.nameFa)}</h3>
+    <div class="en">${esc(t.nameEn)}${t.members?` • ${fa(t.members)} عضو`:""}</div>
+    <p class="mut">${esc(t.currentTask||t.description||"")}</p>
+    <div class="mut">${st}${t.progress?` • ${fa(t.progress)}٪`:""}</div>
+    <div class="bar"><i style="width:${Number(t.progress)||0}%"></i></div></div>`;
+}
+function taskCard(t){
+  const idx=COLS.findIndex(c=>c[0]===t.status);
+  return `<div class="task"><div class="team">${esc(teamName(t.teamSlug))}</div><b>${esc(t.title)}</b>
+    ${t.description?`<p class="mut">${esc(t.description)}</p>`:""}
+    <div class="row">${idx>0?`<button class="ghost" onclick="moveTask('${t.id}','${COLS[idx-1][0]}')">قبلی</button>`:""}
+    ${idx<3?`<button class="btn" onclick="moveTask('${t.id}','${COLS[idx+1][0]}')">بعدی</button>`:""}</div></div>`;
+}
+function decisionCard(d){
+  return `<b>${esc(d.title)}</b><p class="mut">${esc(d.description||"")}</p>
+    <div style="display:flex;gap:8px"><button class="btn" onclick="resolveDec('${d.id}','approved')">تأیید</button>
+    <button class="ghost" onclick="resolveDec('${d.id}','rejected')">رد</button>
+    <button class="ghost" onclick="resolveDec('${d.id}','more_info')">توضیح بیشتر</button></div>`;
+}
+async function inbox(type,payload){
+  await api("/api/inbox",{method:"POST",body:JSON.stringify({type,payload})});
+  alert("ثبت شد؛ تا چند دقیقه دیگر در اسپیس اعمال و اینجا به‌روز می‌شود.");
+}
+function openTask(){
+  tTeam.innerHTML=state.teams.filter(t=>t.kind!=="locked").map(t=>`<option value="${t.slug}">${esc(t.nameFa)}</option>`).join("");
+  taskDlg.showModal();
+}
+async function createTask(){
+  if(!tTitle.value.trim()){ tErr.textContent="عنوان کار لازم است."; return; }
+  taskDlg.close();
+  await inbox("create_task",{title:tTitle.value.trim(),teamSlug:tTeam.value,description:tDesc.value.trim()});
+  tTitle.value="";tDesc.value="";
+}
+async function moveTask(id,status){ await inbox("move_task",{id,status}); }
+async function resolveDec(id,resolution){ await inbox("resolve_decision",{id,resolution}); }
+document.getElementById("pw").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+if(pw){ load().then(show).catch(()=>{sessionStorage.removeItem("pm_pw");}); }
+setInterval(async()=>{ if(document.getElementById("app").style.display==="block"){ try{await load();renderNav();render();}catch(e){} } },60000);
+</script>
+</body>
+</html>
