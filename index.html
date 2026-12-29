@@ -164,7 +164,18 @@ h1.page{font-size:25px;margin:10px 0 4px}
 .war .lockring{width:72px;height:72px;border-radius:50%;border:1.5px solid rgba(45,212,212,.5);background:rgba(8,164,164,.14);display:flex;align-items:center;justify-content:center;margin:0 auto 14px;color:#7fe3e3}
 .war .closed{font-family:Peyda;font-size:16px}.war p{color:#8fb4c0;font-size:12.5px;margin:4px 0 16px}
 .war button{width:100%;border:1px solid rgba(127,227,227,.45);background:transparent;color:#cfeef2;border-radius:12px;padding:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
-.war button:disabled{opacity:.75;cursor:not-allowed}
+.war button{cursor:pointer;transition:background .15s,border-color .15s}
+.war button:hover{background:rgba(8,164,164,.22);border-color:rgba(127,227,227,.8)}
+.war-entry{background:linear-gradient(160deg,#0b2233,#06141f 70%);color:#e8f4f6;border:1px solid #12384a;border-radius:var(--radius);padding:34px 26px;text-align:center;box-shadow:var(--shadow);position:relative;overflow:hidden;max-width:640px;margin:0 auto}
+.war-entry::before{content:"";position:absolute;inset:0;background:radial-gradient(420px 220px at 50% 0%,rgba(8,164,164,.3),transparent 70%)}
+.war-entry>*{position:relative}
+.war-entry h1{margin:0;font-size:26px}
+.war-entry .sub{color:#8fb4c0;font-size:13px;margin:4px 0 20px}
+.war-entry .lockring{width:84px;height:84px;border-radius:50%;border:1.5px solid rgba(45,212,212,.5);background:rgba(8,164,164,.14);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;color:#7fe3e3}
+.war-entry .rule{font-size:15.5px;line-height:2.1;margin:0 auto 14px;max-width:520px}
+.war-entry .where{color:#8fb4c0;font-size:14px;line-height:2;margin:0 auto 22px;max-width:520px}
+.war-entry .enter{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;max-width:420px;margin:0 auto;border:1px solid rgba(127,227,227,.55);background:rgba(8,164,164,.2);color:#eaffff;border-radius:14px;padding:14px;font-weight:800;font-size:15px;cursor:pointer}
+.war-entry .enter:hover{background:rgba(8,164,164,.34)}
 /* kanban */
 .board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
 .col{background:color-mix(in srgb,var(--surface) 55%,transparent);border:1px solid var(--border);border-radius:18px;padding:12px 10px;min-height:170px}
@@ -568,10 +579,22 @@ function auditCard(){
 function warCard(){
   return `<section class="war"><h2>اتاق جنگ</h2><div class="sub">فضای محرمانه مدیران</div>
     <div class="lockring">${icon("lock",32)}</div>
-    <div class="closed">درب بسته است</div>
-    <p>دسترسی فقط برای اعضای مجاز</p>
-    <button disabled title="درخواست دسترسی از این صفحه فعال نیست">${icon("lock",16)}درخواست دسترسی</button>
+    <div class="closed">برای خودت باز است</div>
+    <p>بحث‌ها فقط در سایدچت اتاق جنگ می‌مانند</p>
+    <button onclick="openTeam('war-room')">${icon("lock",16)}ورود به اتاق جنگ</button>
   </section>`;
+}
+function renderWarRoom(){
+  view.innerHTML=`<div class="rise">
+  <button class="btn-ghost" style="margin-bottom:14px" onclick="teamSlug=null;tab='home';renderAll()">${icon("arrowR",17)} بازگشت</button>
+  <section class="war-entry">
+    <div class="lockring">${icon("lock",38)}</div>
+    <h1>اتاق جنگ</h1>
+    <div class="sub">فضای محرمانه مدیران</div>
+    <p class="rule">بحث‌های اتاق جنگ روی تیم‌ها و سایدچت‌های دیگر هیچ تأثیری ندارند و هیچ‌جا استفاده نمی‌شوند، مگر با دستور خودت.</p>
+    <p class="where">گفت‌وگو داخل سایدچت «War Room» انجام می‌شود و محتوایش اینجا نمایش داده نمی‌شود. برای ورود، از فهرست چت‌ها سایدچت War Room را باز کن.</p>
+    <button class="enter" onclick="teamSlug=null;tab='home';renderAll()">${icon("lock",18)}ورود از سایدچت War Room</button>
+  </section></div>`;
 }
 function taskCard(t){
   const idx=COLS.findIndex(c=>c[0]===t.status);
@@ -779,6 +802,7 @@ function renderActivity(){
 }
 function openTeam(slug){teamSlug=slug;renderAll();window.scrollTo(0,0);}
 function renderTeam(){
+  if(teamSlug==="war-room"){renderWarRoom();return;}
   const t=state.teams.find(x=>x.slug===teamSlug);
   if(!t){teamSlug=null;render();return;}
   const tasks=state.tasks.filter(x=>x.teamSlug===t.slug);
