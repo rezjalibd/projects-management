@@ -359,6 +359,27 @@ html[data-theme=dark] .dec-wait{background:#2a2007}
 .manual-row button{font-size:12px;padding:5px 10px;min-height:32px;border-radius:9px;opacity:.85}
 .manual-row .icon-btn{flex:0 0 32px!important}
 .pinned-task .now-line{background:var(--surface)}
+/* compact task card + downloadable files (2026-12-29) */
+.task-card.compact{padding:11px 13px;margin-bottom:9px}
+.task-card.compact .t{font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.task-card.compact .chips{margin-top:7px}
+.task-card.compact .progress{margin-top:7px}
+.task-card.compact .progress b{font-size:12px}
+.compact-stage{color:var(--accent-deep);font-weight:700;font-size:12.5px;line-height:1.7;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.compact-meta{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:11.5px;margin-top:6px}
+.compact-edit{flex:0 0 28px;width:28px;height:28px;min-height:28px;padding:0;border-radius:8px;color:var(--dim)}
+.file-list{display:grid;gap:8px;margin-top:12px}
+.file-list .file-head{display:flex;align-items:center;gap:7px;font-family:Peyda;font-size:13.5px}
+.file-row{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:12px;padding:9px 11px;background:var(--surface);min-width:0}
+.file-row .file-ic{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent-deep);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.file-row .file-mid{flex:1;min-width:0}
+.file-row .file-name{display:block;font-weight:700;font-size:13.5px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:right}
+.file-row .file-sub{display:block;color:var(--dim);font-size:11.5px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-dl{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:8px 14px;min-height:36px;background:linear-gradient(135deg,#0bb5b5,#078f8f);color:#fff;font-weight:800;font-size:13px;cursor:pointer}
+.file-dl:disabled{opacity:.65;cursor:wait}
+.file-err{color:var(--red);font-size:12px;margin-top:5px;display:none}
+.msg .file-row{margin-top:8px;color:var(--text)}
+.msg.reza .file-row{background:var(--surface)}
 </style>
 <script>
 (function(){var t=localStorage.getItem("nilay-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;})();
@@ -493,7 +514,9 @@ const ICONS={
  chevL:'<path d="m15 6-6 6 6 6"/>',
  minus:'<path d="M5 12h14"/>',
  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
- chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
+ chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+ paperclip:'<path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l8.5-8.5a4 4 0 0 1 5.7 5.7l-8.5 8.5a2 2 0 0 1-2.9-2.9l7.8-7.8"/>'
 };
 
 const icon=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||ICONS.activity}</svg>`;
@@ -748,6 +771,76 @@ function toggleReport(id,btn){
   const open=el.classList.toggle("expanded");
   btn.textContent=open?"بستن گزارش":"گزارش کامل تیم";
 }
+function taskFiles(t){return Array.isArray(t&&t.files)?t.files.filter(f=>f&&(f.id!=null||f.fileId!=null)):[];}
+function taskLastUpdate(t){
+  const report=latestTeamReport(t);
+  const stamps=[t.lastReportAt,t.updatedAt,report&&report.createdAt,...taskFiles(t).map(f=>f.createdAt)]
+    .filter(Boolean).map(v=>new Date(v).getTime()).filter(n=>!isNaN(n));
+  return stamps.length?new Date(Math.max(...stamps)).toISOString():(t.createdAt||null);
+}
+function fileSizeText(n){
+  const s=Number(n);if(!isFinite(s)||s<0)return"";
+  if(s<1024)return fa(s)+" بایت";
+  if(s<1024*1024)return fa(Math.round(s/102.4)/10)+" کیلوبایت";
+  return fa(Math.round(s/104857.6)/10)+" مگابایت";
+}
+function findFileMeta(fileId){
+  if(fileId==null)return null;
+  for(const t of state.tasks||[]){
+    const f=taskFiles(t).find(x=>String(x.id??x.fileId)===String(fileId));
+    if(f)return f;
+  }
+  return null;
+}
+function fileRowHtml(file,fallback={}){
+  const f=file||{};
+  const id=f.id??f.fileId??fallback.fileId;
+  if(id==null)return"";
+  const name=f.name||f.fileName||fallback.name||fallback.fileName||("file-"+id);
+  const size=f.size??fallback.size,created=f.createdAt||fallback.createdAt;
+  const sub=[fileSizeText(size),created?dt(created):""].filter(Boolean).join(" · ");
+  return `<div class="file-row" data-file-row="${esc(id)}">
+    <span class="file-ic">${icon("paperclip",17)}</span>
+    <span class="file-mid"><span class="file-name" title="${esc(name)}">${esc(name)}</span>
+    ${sub?`<span class="file-sub">${esc(sub)}</span>`:""}</span>
+    <button type="button" class="file-dl" data-file-download="${esc(id)}" data-name="${esc(name)}" onclick="event.stopPropagation();downloadFile(this)">${icon("download",15)}دانلود</button>
+  </div><div class="file-err" role="alert"></div>`;
+}
+function filesListHtml(files){
+  const list=(files||[]).filter(f=>f&&(f.id!=null||f.fileId!=null));
+  if(!list.length)return"";
+  return `<div class="file-list" data-task-files>
+    <div class="file-head">${icon("paperclip",15)}فایل‌های خروجی <span class="chip" style="background:var(--accent-soft);color:var(--accent-deep)">📎 ${fa(list.length)}</span></div>
+    ${list.map(f=>fileRowHtml(f)).join("")}
+  </div>`;
+}
+async function downloadFile(btn){
+  const id=btn.dataset.fileDownload;if(!id||btn.disabled)return;
+  const wrap=btn.closest(".file-row");
+  const errEl=wrap&&wrap.nextElementSibling&&wrap.nextElementSibling.classList.contains("file-err")?wrap.nextElementSibling:null;
+  const orig=btn.innerHTML;
+  btn.disabled=true;btn.innerHTML="در حال دانلود…";
+  if(errEl){errEl.style.display="none";errEl.textContent="";}
+  try{
+    const r=await fetch(API+"/api/files/"+encodeURIComponent(id)+"/download",{headers:{"Authorization":"Bearer "+pw}});
+    if(!r.ok)throw new Error("download "+r.status);
+    const blob=await r.blob();
+    let name=btn.dataset.name||("file-"+id);
+    const cd=r.headers.get("Content-Disposition")||"";
+    const m=cd.match(/filename\*=UTF-8''([^;]+)/i)||cd.match(/filename="?([^";]+)"?/i);
+    if(m){try{name=decodeURIComponent(m[1]);}catch(e){name=m[1];}}
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    window.__lastDownload={id:String(id),name,size:blob.size,type:blob.type};
+    btn.innerHTML=icon("check",15)+"دانلود شد";
+    setTimeout(()=>{btn.innerHTML=orig;btn.disabled=false;},1800);
+  }catch(e){
+    btn.innerHTML=orig;btn.disabled=false;
+    if(errEl){errEl.textContent="دانلود نشد؛ دوباره تلاش کن.";errEl.style.display="block";}
+  }
+}
 function manualControlsHtml(t,hideEdit){
   const idx=COLS.findIndex(c=>c[0]===t.status);
   return `<div class="manual-row" data-manual-controls="${t.id}">
@@ -761,8 +854,7 @@ function manualControlsHtml(t,hideEdit){
 function taskDetailHtml(t,c,opts={}){
   const si=taskStageInfo(t),report=latestTeamReport(t),decs=pendingDecisionsFor(t),dec=decs[0];
   const uid="rep"+(++taskCardSeq)+"-"+t.id;
-  const stamps=[t.lastReportAt,t.updatedAt,report&&report.createdAt].filter(Boolean).map(v=>new Date(v).getTime()).filter(n=>!isNaN(n));
-  const lastUp=stamps.length?new Date(Math.max(...stamps)).toISOString():(t.createdAt||null);
+  const lastUp=taskLastUpdate(t);
   const steps=si.list.map((label,i)=>{
     const n=i+1,done=t.status==="done"||n<si.cur,cur=t.status!=="done"&&n===si.cur;
     return `<li class="${done?"done":cur?"current":"todo"}"><span class="step-ic">${done?icon("check",13):fa(n)}</span><span>${esc(label)}</span>${cur?`<span class="now-chip">الان اینجاست</span>`:""}</li>`;
@@ -788,7 +880,27 @@ function taskDetailHtml(t,c,opts={}){
     :`<div class="report-none">هنوز گزارشی از تیم برای این کار ثبت نشده است.</div>`}
   ${manualControlsHtml(t,opts.hideEdit)}`;
 }
-function taskCard(t){
+function taskCardCompact(t){
+  const team=state.teams.find(x=>x.slug===t.teamSlug),c=team?tColor(team):"#08a4a4";
+  const si=taskStageInfo(t),st=stageInfo(t.status),files=taskFiles(t),decs=pendingDecisionsFor(t);
+  const stageText=String(t.currentStageText||"").trim();
+  const lastUp=taskLastUpdate(t);
+  return `<div class="card task-card compact" data-task-card="${t.id}" data-compact-card="${t.id}" draggable="true" ondragstart="dragId=${t.id}" onclick="if(!event.target.closest('button'))openTaskThread(${t.id})">
+    <div style="display:flex;gap:6px;align-items:flex-start">
+      ${t.status==="done"?`<span class="done-check">${icon("checkCircle",18)}</span>`:""}
+      <button class="t" style="flex:1;min-width:0" onclick="openTaskThread(${t.id})">${esc(t.title)}</button>
+      <button class="btn-ghost compact-edit" onclick="openTask(${t.id})" aria-label="ویرایش" title="ویرایش کار">${icon("pencil",13)}</button></div>
+    <div class="chips"><span class="chip" style="background:${c}1f;color:${c}">${esc(teamName(t.teamSlug))}</span>
+    <span class="chip" style="background:${st.bg};color:${st.fg}"><span class="dot" style="background:${st.fg}"></span>${st.label}</span>
+    ${files.length?`<span class="chip" data-file-count="${t.id}" style="background:var(--accent-soft);color:var(--accent-deep)">📎 ${fa(files.length)}</span>`:""}
+    ${decs.length?`<span class="chip" data-decision-chip="${decs[0].id}" style="background:var(--amber-bg);color:var(--amber)">${icon("hourglass",12)}منتظر تصمیم رضا${decs.length>1?" · "+fa(decs.length):""}</span>`:""}</div>
+    <div class="compact-stage" title="${esc(stageText)}">مرحله ${fa(si.cur)} از ${fa(si.list.length)}${stageText?" · "+esc(stageText):""}</div>
+    ${progressBar(t.progress,c)}
+    <div class="compact-meta">${icon("clock",12)}آخرین به‌روزرسانی: ${lastUp?relTime(lastUp):"—"}</div>
+    </div>`;
+}
+function taskCard(t,opts={}){
+  if(opts.compact)return taskCardCompact(t);
   const team=state.teams.find(x=>x.slug===t.teamSlug),c=team?tColor(team):"#08a4a4";
   return `<div class="card task-card" data-task-card="${t.id}" draggable="true" ondragstart="dragId=${t.id}" onclick="if(!event.target.closest('button'))openTaskThread(${t.id})">
     <div style="display:flex;gap:8px;align-items:flex-start">
@@ -825,7 +937,7 @@ function boardHtml(){
       <span class="cnt">${fa(count)}</span>
       <button class="add" onclick="openTask(null,null,'${k}')" aria-label="کار جدید در ${l}">${icon("plus",17)}</button></div>
     ${k==="waiting_decision"?pend.map(waitingDecCard).join(""):""}
-    ${tasks.map(taskCard).join("")}
+    ${tasks.map(t=>taskCard(t,{compact:true})).join("")}
     ${!count?`<p class="dim" style="font-size:13px;text-align:center;padding:14px 0">کاری در «${l}» نیست.</p>`:""}
     </div>`;};
   return `<div class="board">${COL_DISPLAY.map(c=>`<div class="colwrap" data-col="${c[0]}">${colHtml(c)}</div>`).join("")}</div>`;
@@ -931,7 +1043,7 @@ function renderHomeMobile(){
   ${(()=>{const open=state.tasks.filter(x=>x.status!=="done");return open.length?`
   <div class="section-title" style="margin-top:22px"><div><h2>کارهای در جریان</h2><div class="dim" style="font-size:12px">${fa(open.length)} کار باز — برای دیدن نخ تیم روی کارت بزن</div></div>
     <button class="link-btn" onclick="go('tasks')">تابلوی کارها ${icon("chevL",15)}</button></div>
-  <div style="display:grid;gap:11px">${open.map(taskCard).join("")}</div>`:"";})()}
+  <div style="display:grid;gap:11px">${open.map(t=>taskCard(t,{compact:true})).join("")}</div>`:"";})()}
   <div class="section-title" style="margin-top:22px"><div><h2>تیم‌ها</h2><div class="dim" style="font-size:12px">${fa(activeCount)} تیم فعال</div></div>
     <button class="link-btn" onclick="go('teams')">مشاهده همه ${icon("chevL",15)}</button></div>
   <div style="display:grid;gap:11px">${teams.map(t=>{const s=statusInfo(t),c=tColor(t);return `
@@ -975,7 +1087,7 @@ function renderToday(){
         :emptyState("check","تصمیمی منتظر شما نیست","هر وقت تیمی تصمیمی از شما بخواهد، همین‌جا می‌بینید.")}</section>
     <section><div class="section-title" style="margin-top:4px"><h2>کارهای در حال انجام</h2>
       <button class="link-btn" onclick="go('tasks')">تابلوی کارها ${icon("arrowL",15)}</button></div>
-      ${doing.length?`<div style="display:grid;gap:10px">${doing.map(taskCard).join("")}</div>`
+      ${doing.length?`<div style="display:grid;gap:10px">${doing.map(t=>taskCard(t,{compact:true})).join("")}</div>`
         :emptyState("layers","کاری در حال انجام نیست","از قالب‌های کار در بخش «کارها» یک کار شروع کنید.")}</section>
     <section><div class="section-title" style="margin-top:4px"><h2>نزدیک‌ترین تحویل‌ها</h2>
       <button class="link-btn" onclick="go('projects')">همه پروژه‌ها ${icon("arrowL",15)}</button></div>
@@ -1060,6 +1172,7 @@ function pinnedTaskHtml(t){
       <span class="stage-chip" id="pinnedStage" style="background:${st.bg};color:${st.fg}"><span class="dot" style="background:${st.fg}"></span>${st.label}</span></div>
     ${task.description?`<p class="pin-desc">${esc(task.description)}</p>`:""}
     ${taskDetailHtml(task,c,{hideEdit:true})}
+    ${filesListHtml(taskFiles(task))}
     <div class="pin-meta">
       <span>${esc(t.nameFa)}</span>
       <span>ثبت: ${dt(task.createdAt)}</span>
@@ -1076,6 +1189,14 @@ function chatMsgHtml(m,teamLabel,darkTeam){
       <div class="who">رضا<span class="task-tag">کار جدید</span></div>${esc(m.text)}
       <div class="when">${dt(m.createdAt)}</div></div>`;
   const mine=m.from==="reza";
+  if(m.kind==="file"){
+    const meta=findFileMeta(m.fileId);
+    return `<div class="msg ${mine?"reza":"team"}" data-file-entry="${esc(m.fileId??"")}" ${!mine&&darkTeam?'style="background:rgba(127,227,227,.14);color:#eaffff"':""}>
+      <div class="who">${mine?"رضا":esc(teamLabel)}<span class="task-tag" style="background:var(--accent-soft);color:var(--accent-deep);border-radius:999px;padding:0 9px;font-size:11px;font-weight:700;margin-inline-start:6px">فایل خروجی</span></div>
+      ${m.text?esc(m.text):""}
+      ${fileRowHtml(meta,{fileId:m.fileId,name:m.fileName||m.name,size:m.size,createdAt:m.createdAt})}
+      <div class="when">${dt(m.createdAt)}</div></div>`;
+  }
   return `<div class="msg ${mine?"reza":"team"}" ${!mine&&darkTeam?'style="background:rgba(127,227,227,.14);color:#eaffff"':""}>
     <div class="who">${mine?"رضا":esc(teamLabel)}</div>${esc(m.text)}
     <div class="when">${dt(m.createdAt)}</div></div>`;
@@ -1342,6 +1463,8 @@ function renderProject(){
       <strong style="font-family:Peyda;font-size:16px">${esc(o.title)}</strong>
       ${o.teamSlug?`<span class="chip" style="background:var(--accent-soft);color:var(--accent-deep)">${esc(teamName(o.teamSlug))}</span>`:""}</div>
       ${o.summary?`<p class="dim" style="font-size:14px;line-height:1.95;margin:6px 0 0;white-space:pre-wrap">${esc(o.summary)}</p>`:""}
+      ${Array.isArray(o.files)&&o.files.length?filesListHtml(o.files)
+        :o.fileId!=null?`<div class="file-list" data-output-file="${esc(o.fileId)}">${fileRowHtml(findFileMeta(o.fileId),{fileId:o.fileId,name:o.fileName||o.name,size:o.size,createdAt:o.createdAt})}</div>`:""}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
       ${o.url?`<a href="${esc(o.url)}" target="_blank" rel="noreferrer" style="color:var(--accent-deep);font-weight:700;text-decoration:underline">مشاهده خروجی</a>`:""}
       <span class="dim" style="font-size:12px">${dt(o.createdAt)}</span></div>
