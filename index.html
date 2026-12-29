@@ -615,7 +615,7 @@ function warCard(){
   return `<section class="war"><h2>اتاق جنگ</h2><div class="sub">فضای محرمانه مدیران</div>
     <div class="lockring">${icon("lock",32)}</div>
     <div class="closed">برای خودت باز است</div>
-    <p>بحث‌ها فقط در سایدچت اتاق جنگ می‌مانند</p>
+    <p>گفت‌وگوی دوطرفه، فقط برای خودت</p>
     <button onclick="openTeam('war-room')">${icon("lock",16)}ورود به اتاق جنگ</button>
   </section>`;
 }
@@ -627,18 +627,26 @@ function renderWarRoom(){
     <h1>اتاق جنگ</h1>
     <div class="sub">فضای محرمانه مدیران</div>
     <p class="rule">بحث‌های اتاق جنگ روی تیم‌ها و سایدچت‌های دیگر هیچ تأثیری ندارند و هیچ‌جا استفاده نمی‌شوند، مگر با دستور خودت.</p>
-    <p class="where">پیامت را همین‌جا بنویس؛ خودکار به سایدچت «War Room» می‌رود و ادامه بحث آنجاست. محتوای بحث اینجا نمایش داده و ذخیره نمی‌شود.</p>
-    <textarea id="warMsg" rows="4" placeholder="پیام به اتاق جنگ…" style="width:100%;max-width:520px;margin:0 auto 12px;display:block;background:rgba(8,164,164,.08);border:1px solid rgba(127,227,227,.4);border-radius:14px;color:#eaffff;padding:13px;font:inherit;resize:vertical"></textarea>
+    <p class="where">گفت‌وگو دوطرفه است: پیامت خودکار به سایدچت «War Room» می‌رود و جوابش همین‌جا در این نخ می‌آید.</p>
+    <div class="chat-box" id="warChatBox" style="text-align:right;max-width:560px;margin:0 auto 12px">
+    ${(()=>{const msgs=((state.teamChats||{})["war-room"]||[]);return msgs.length?msgs.map(m=>`<div class="msg ${m.from==="reza"?"reza":"team"}" ${m.from!=="reza"?'style="background:rgba(127,227,227,.14);color:#eaffff"':""}>
+      <div class="who">${m.from==="reza"?"رضا":"اتاق جنگ"}</div>${esc(m.text)}
+      <div class="when">${dt(m.createdAt)}</div></div>`).join("")
+      :`<p style="color:#8fb4c0;text-align:center;margin:8px 0">هنوز پیامی در اتاق جنگ ردوبدل نشده؛ اولین پیام را همین‌جا بنویس.</p>`;})()}
+    </div>
+    <textarea id="warMsg" rows="3" placeholder="پیام به اتاق جنگ…" onkeydown="if(event.key==='Enter'&&(event.ctrlKey||event.metaKey))sendWar()" style="width:100%;max-width:560px;margin:0 auto 12px;display:block;background:rgba(8,164,164,.08);border:1px solid rgba(127,227,227,.4);border-radius:14px;color:#eaffff;padding:13px;font:inherit;resize:vertical"></textarea>
     <button class="enter" id="warSend" onclick="sendWar()">${icon("lock",18)}فرستادن به اتاق جنگ</button>
-    <p id="warOk" style="color:#7fe3e3;font-size:13.5px;margin:14px 0 0;display:none">پیام به اتاق جنگ فرستاده شد؛ ادامه بحث آنجاست.</p>
+    <p id="warOk" style="color:#7fe3e3;font-size:13.5px;margin:14px 0 0;display:none">پیام فرستاده شد؛ جوابش همین‌جا می‌آید.</p>
   </section></div>`;
+  const wb=document.getElementById("warChatBox");if(wb)wb.scrollTop=wb.scrollHeight;
 }
 async function sendWar(){
   const ta=document.getElementById("warMsg"),btn=document.getElementById("warSend"),ok=document.getElementById("warOk");
   const text=ta.value.trim(); if(!text){ta.focus();return;}
   btn.disabled=true;
   try{await api("/api/warroom/message",{method:"POST",body:JSON.stringify({text})});
-    ta.value="";ok.style.display="block";}
+    ta.value="";await refresh();const o2=document.getElementById("warOk");if(o2)o2.style.display="block";
+    const box=document.getElementById("warChatBox");if(box)box.scrollTop=box.scrollHeight;}
   catch(e){ok.style.display="block";ok.textContent="فرستاده نشد؛ دوباره تلاش کن.";}
   btn.disabled=false;
 }
