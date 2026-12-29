@@ -328,6 +328,37 @@ dialog[open]{display:flex;align-items:flex-end;justify-content:center;position:f
  nav.bottom button{font-size:10px;padding:7px 0 5px}
  .msg{max-width:92%}
 }
+
+/* clear task card (2026-12-29): now-line, steps, report, real decision only */
+.now-line{display:flex;align-items:center;gap:8px;margin-top:11px;padding:9px 12px;border-radius:12px;background:var(--accent-soft);color:var(--accent-deep);font-weight:800;font-size:14px;line-height:1.7}
+.now-line .pulse{width:9px;height:9px;border-radius:50%;background:var(--accent);flex-shrink:0;animation:livepulse 2s infinite}
+.task-updated{color:var(--dim);font-size:12px;margin-top:6px;display:flex;align-items:center;gap:6px}
+.stage-steps{list-style:none;margin:12px 0 2px;padding:0;display:grid;gap:4px}
+.stage-steps li{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:10px;color:var(--dim);font-size:13.5px;line-height:1.6}
+.stage-steps li .step-ic{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;flex-shrink:0;background:var(--surface)}
+.stage-steps li.done{color:var(--text)}
+.stage-steps li.done .step-ic{background:var(--green);border-color:var(--green);color:#fff}
+.stage-steps li.current{background:var(--accent-soft);color:var(--accent-deep);font-weight:800}
+.stage-steps li.current .step-ic{background:var(--accent);border-color:var(--accent);color:#fff}
+.stage-steps li .now-chip{margin-inline-start:auto;background:var(--accent);color:#fff;border-radius:999px;padding:1px 10px;font-size:11px;font-weight:800;white-space:nowrap}
+.report-box{margin-top:12px;border:1px solid var(--border);border-radius:13px;padding:11px 13px;background:color-mix(in srgb,var(--surface-alt) 55%,transparent)}
+.report-box .report-head{display:flex;align-items:center;gap:7px;font-family:Peyda;font-size:13.5px;color:var(--text)}
+.report-box .report-head .when{color:var(--dim);font-family:IRANSansX;font-size:11.5px;font-weight:400}
+.report-text{margin:6px 0 0;font-size:13px;line-height:1.95;color:var(--dim);white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.report-box.expanded .report-text{display:block;-webkit-line-clamp:unset;overflow:visible}
+.report-toggle{margin-top:7px;font-size:12.5px;font-weight:800;color:var(--accent-deep);background:none;border:0;padding:2px 0;cursor:pointer;min-height:0}
+.report-none{margin-top:12px;color:var(--dim);font-size:12.5px;border:1px dashed var(--border);border-radius:13px;padding:10px 13px}
+.dec-wait{margin-top:11px;border:1.5px solid var(--amber);background:var(--amber-bg);border-radius:14px;padding:12px 13px}
+html[data-theme=dark] .dec-wait{background:#2a2007}
+.dec-wait .dec-badge{display:inline-flex;align-items:center;gap:6px;background:var(--amber);color:#fff;border-radius:999px;padding:3px 12px;font-size:12px;font-weight:800}
+.dec-wait h4{margin:9px 0 0;font-size:15.5px;line-height:1.7}
+.dec-wait p{margin:4px 0 0;color:var(--dim);font-size:13px;line-height:1.9;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.dec-wait .dec-actions{margin-top:11px}
+.manual-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:13px;padding-top:10px;border-top:1px dashed var(--border)}
+.manual-row .manual-label{color:var(--dim);font-size:11.5px;font-weight:700;width:100%}
+.manual-row button{font-size:12px;padding:5px 10px;min-height:32px;border-radius:9px;opacity:.85}
+.manual-row .icon-btn{flex:0 0 32px!important}
+.pinned-task .now-line{background:var(--surface)}
 </style>
 <script>
 (function(){var t=localStorage.getItem("nilay-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;})();
@@ -401,7 +432,7 @@ const fa=n=>Number(n||0).toLocaleString("fa-IR");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dt=v=>v?new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short"}).format(new Date(v)):"";
 const dShort=v=>v?new Intl.DateTimeFormat("fa-IR",{day:"numeric",month:"long"}).format(new Date(v)):"";
-function relTime(v){if(!v)return"";const s=(Date.now()-new Date(v))/1e3;if(s<3600)return fa(Math.max(1,Math.round(s/60)))+" دقیقه پیش";if(s<86400)return fa(Math.round(s/3600))+" ساعت پیش";if(s<172800)return"دیروز";return fa(Math.round(s/86400))+" روز پیش";}
+function relTime(v){if(!v)return"";const s=(Date.now()-new Date(v))/1e3;if(s<75)return"همین حالا";if(s<3600)return fa(Math.max(1,Math.round(s/60)))+" دقیقه پیش";if(s<86400)return fa(Math.round(s/3600))+" ساعت پیش";if(s<172800)return"دیروز";return fa(Math.round(s/86400))+" روز پیش";}
 let pw=sessionStorage.getItem("pm_pw")||"",state={teams:[],tasks:[],decisions:[],activity:[],projects:[],teamChats:{},reports:[]},tab="home",teamSlug=null,query="",colTab="waiting_decision",actFilter="",projId=null,projFilter="",orgView="network";
 let pinnedTaskId=null,lastUpdatedAt=null,pollBusy=false,pollTick=0;
 const TABS=[["home","خانه","home"],["today","امروز","sun"],["teams","تیم‌ها","users"],["tasks","کارها","checkSquare"],["projects","پروژه‌ها","folder"],["decisions","تصمیم‌ها","scale"],["activity","فعالیت‌ها","activity"],["reports","گزارش‌ها","fileCheck"]];
@@ -446,6 +477,7 @@ const ICONS={
  inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/>',
  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
  folderOpen:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H5z"/><path d="m3 10 2.5 9A2 2 0 0 0 7.4 20h9.2a2 2 0 0 0 1.9-1.5L21 10"/>',
  target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
@@ -678,10 +710,87 @@ async function sendWar(){
   catch(e){ok.style.display="block";ok.textContent="فرستاده نشد؛ دوباره تلاش کن.";}
   btn.disabled=false;
 }
-function taskCard(t){
+/* clear task card: الان / مرحله‌ها / گزارش تیم / تصمیم واقعی / کنترل دستی */
+let taskCardSeq=0;
+const GENERIC_STAGES=["ثبت شد","در حال انجام","منتظر تصمیم","تمام‌شده"];
+function taskStageInfo(t){
+  const custom=Array.isArray(t.stages)&&t.stages.length?t.stages:null;
+  if(custom){
+    const cur=Math.min(Math.max(Number(t.currentStage)||1,1),custom.length);
+    return{list:custom,cur,custom:true};
+  }
+  const map={new:1,doing:2,waiting_decision:3,done:4};
+  return{list:GENERIC_STAGES,cur:map[t.status]||1,custom:false};
+}
+function taskNowLine(t){
+  const si=taskStageInfo(t);
+  if(si.custom){
+    const what=t.currentStageText||si.list[si.cur-1];
+    return `الان: ${what} — مرحله ${fa(si.cur)} از ${fa(si.list.length)}`;
+  }
+  if(t.currentStageText)return `الان: ${t.currentStageText}`;
+  return `الان: ${stageInfo(t.status).label}`;
+}
+function latestTeamReport(t){
+  const msgs=((state.teamChats||{})[t.teamSlug]||[]).filter(m=>m.from==="team");
+  if(!msgs.length)return null;
+  const own=msgs.filter(m=>Number(m.taskId)===Number(t.id));
+  return (own.length?own:msgs)[(own.length?own:msgs).length-1];
+}
+function pendingDecisionsFor(t){
+  return state.decisions.filter(d=>d.status==="pending"&&(
+    Number(d.taskId)===Number(t.id)||
+    (!d.taskId&&t.projectId&&Number(d.projectId)===Number(t.projectId))||
+    (!d.taskId&&!d.projectId&&d.teamSlug===t.teamSlug)));
+}
+function toggleReport(id,btn){
+  const el=document.getElementById(id);if(!el)return;
+  const open=el.classList.toggle("expanded");
+  btn.textContent=open?"بستن گزارش":"گزارش کامل تیم";
+}
+function manualControlsHtml(t,hideEdit){
   const idx=COLS.findIndex(c=>c[0]===t.status);
+  return `<div class="manual-row" data-manual-controls="${t.id}">
+    <span class="manual-label">جابه‌جایی دستی وضعیت — اختیاری، فقط اگر خودت می‌خواهی:</span>
+    ${idx>0?`<button class="btn-ghost" data-manual-move="${COLS[idx-1][0]}" onclick="moveTask(${t.id},'${COLS[idx-1][0]}')">${icon("arrowR",13)} دستی: ${COLS[idx-1][1]}</button>`:""}
+    ${idx<3?`<button class="btn-ghost" data-manual-move="${COLS[idx+1][0]}" onclick="moveTask(${t.id},'${COLS[idx+1][0]}')">دستی: ${COLS[idx+1][1]} ${icon("arrowL",13)}</button>`:""}
+    ${hideEdit?"":`<button class="btn-ghost icon-btn" onclick="openTask(${t.id})" aria-label="ویرایش" title="ویرایش کار">${icon("pencil",14)}</button>`}
+    <button class="btn-ghost icon-btn" style="color:var(--red)" onclick="delTask(${t.id})" aria-label="حذف" title="حذف کار">${icon("trash",14)}</button>
+  </div>`;
+}
+function taskDetailHtml(t,c,opts={}){
+  const si=taskStageInfo(t),report=latestTeamReport(t),decs=pendingDecisionsFor(t),dec=decs[0];
+  const uid="rep"+(++taskCardSeq)+"-"+t.id;
+  const stamps=[t.lastReportAt,t.updatedAt,report&&report.createdAt].filter(Boolean).map(v=>new Date(v).getTime()).filter(n=>!isNaN(n));
+  const lastUp=stamps.length?new Date(Math.max(...stamps)).toISOString():(t.createdAt||null);
+  const steps=si.list.map((label,i)=>{
+    const n=i+1,done=t.status==="done"||n<si.cur,cur=t.status!=="done"&&n===si.cur;
+    return `<li class="${done?"done":cur?"current":"todo"}"><span class="step-ic">${done?icon("check",13):fa(n)}</span><span>${esc(label)}</span>${cur?`<span class="now-chip">الان اینجاست</span>`:""}</li>`;
+  }).join("");
+  return `<div class="now-line" data-now-line="${t.id}"><span class="pulse"></span><span>${esc(taskNowLine(t))}</span></div>
+  ${dec?`<div class="dec-wait" data-decision-wait="${dec.id}">
+      <span class="dec-badge">${icon("hourglass",13)}منتظر تصمیم رضا</span>
+      <h4>${esc(dec.title)}</h4>
+      ${dec.description?`<p>${esc(dec.description)}</p>`:""}
+      ${decs.length>1?`<p>و ${fa(decs.length-1)} تصمیم منتظر دیگر برای این تیم/کار</p>`:""}
+      <div class="dec-actions">
+        <button class="btn-approve" data-dec-approve="${dec.id}" onclick="resolveDec(${dec.id},'approved')">${icon("check",17)} تأیید</button>
+        <button class="btn-reject" data-dec-reject="${dec.id}" onclick="resolveDec(${dec.id},'rejected')">${icon("x",17)} رد</button>
+      </div></div>`:""}
+  ${progressBar(t.progress,c)}
+  <div class="task-updated">${icon("clock",13)}آخرین به‌روزرسانی: ${lastUp?relTime(lastUp):"—"}${lastUp?` · ${dShort(lastUp)}`:""}</div>
+  <ol class="stage-steps" data-stage-steps="${t.id}">${steps}</ol>
+  ${report?`<div class="report-box" id="${uid}" data-team-report="${t.id}">
+      <div class="report-head">${icon("chat",15)}آخرین گزارش تیم<span class="when">${relTime(report.createdAt)} · ${dt(report.createdAt)}</span></div>
+      <p class="report-text">${esc(report.text)}</p>
+      <button class="report-toggle" onclick="toggleReport('${uid}',this)">گزارش کامل تیم</button>
+    </div>`
+    :`<div class="report-none">هنوز گزارشی از تیم برای این کار ثبت نشده است.</div>`}
+  ${manualControlsHtml(t,opts.hideEdit)}`;
+}
+function taskCard(t){
   const team=state.teams.find(x=>x.slug===t.teamSlug),c=team?tColor(team):"#08a4a4";
-  return `<div class="card task-card" draggable="true" ondragstart="dragId=${t.id}" onclick="if(!event.target.closest('button'))openTaskThread(${t.id})">
+  return `<div class="card task-card" data-task-card="${t.id}" draggable="true" ondragstart="dragId=${t.id}" onclick="if(!event.target.closest('button'))openTaskThread(${t.id})">
     <div style="display:flex;gap:8px;align-items:flex-start">
       ${t.status==="done"?`<span class="done-check">${icon("checkCircle",19)}</span>`:""}
       <button class="t" style="flex:1" onclick="openTaskThread(${t.id})">${esc(t.title)}</button></div>
@@ -690,15 +799,8 @@ function taskCard(t){
     ${t.priority==="high"?`<span class="chip" style="background:var(--red-bg);color:var(--red)">فوری</span>`:""}
     ${t.priority==="low"?`<span class="chip" style="background:var(--surface-alt);color:var(--dim)">کم‌اهمیت</span>`:""}
     ${t.projectName?`<span class="chip" style="background:var(--surface-alt);color:var(--dim)">${esc(t.projectName)}</span>`:""}</div>
-    ${t.status==="doing"||t.status==="waiting_decision"?progressBar(t.progress,c):""}
-    <div class="task-meta">${icon("calendar",14)}${dShort(t.updatedAt||t.createdAt)}
-      <span class="mini-av" style="background:${c}">${esc((teamName(t.teamSlug)||"ن")[0])}</span></div>
-    <div class="task-actions">
-    ${idx>0?`<button class="btn-ghost" onclick="moveTask(${t.id},'${COLS[idx-1][0]}')">${icon("arrowR",14)} ${COLS[idx-1][1]}</button>`:""}
-    ${idx<3?`<button class="${COLS[idx+1][0]==="done"?"btn-approve":"btn-primary"}" onclick="moveTask(${t.id},'${COLS[idx+1][0]}')">${COLS[idx+1][1]} ${icon("arrowL",14)}</button>`:""}
-    <button class="btn-ghost icon-btn" onclick="openTask(${t.id})" aria-label="ویرایش">${icon("pencil",15)}</button>
-    <button class="btn-ghost icon-btn" style="color:var(--red)" onclick="delTask(${t.id})" aria-label="حذف">${icon("trash",15)}</button>
-    </div></div>`;
+    ${taskDetailHtml(t,c)}
+    </div>`;
 }
 function waitingDecCard(d){
   const team=state.teams.find(x=>x.slug===d.teamSlug),c=team?tColor(team):"#d97706";
@@ -813,25 +915,23 @@ function renderHomeMobile(){
     <button class="card m-stat" onclick="go('decisions')"><span class="ic" style="background:var(--amber-bg);color:var(--amber)">${icon("hourglass",23)}</span><b>${fa(st.pend)}</b><span>منتظر تصمیم</span></button>
     <button class="card m-stat" onclick="go('tasks')"><span class="ic" style="background:#8b5cf61f;color:#8b5cf6">${icon("fileCheck",23)}</span><b>${fa(st.outToday)}</b><span>خروجی امروز</span></button>
   </div>
-  <section class="m-dec">
+  ${d?`<section class="m-dec" data-decision-wait="${d.id}">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span class="need">${icon("hourglass",14)}${d?"نیاز به توجه · "+relTime(d.createdAt):"نیاز به توجه"}</span>
+      <span class="need">${icon("hourglass",14)}نیاز به توجه · ${relTime(d.createdAt)}</span>
       <button class="link-btn" onclick="go('decisions')">مشاهده جزئیات ${icon("chevL",15)}</button></div>
     <h2>منتظر تصمیم شما</h2>
-    ${d?`<h3>${esc(d.title)}</h3>
+    <h3>${esc(d.title)}</h3>
       ${d.description?`<p>${esc(d.description)}</p>`:""}
       <p style="margin-top:6px">${d.teamSlug?"از تیم "+esc(teamName(d.teamSlug)):""}</p>
       <div class="dec-actions">
-        <button class="btn-approve" onclick="resolveDec(${d.id},'approved')">${icon("check",19)} تأیید</button>
-        <button class="btn-reject" onclick="resolveDec(${d.id},'rejected')">${icon("x",19)} رد</button>
-      </div>`
-    :`<h3>تصمیمی منتظر شما نیست</h3>
-      <p>هر وقت تیمی تصمیمی از شما بخواهد، همین‌جا با دکمه‌های تأیید و رد می‌بینید.</p>
-      <div class="dec-actions">
-        <button class="btn-approve" disabled style="opacity:.45">${icon("check",19)} تأیید</button>
-        <button class="btn-reject" disabled style="opacity:.45">${icon("x",19)} رد</button>
-      </div>`}
-  </section>
+        <button class="btn-approve" data-dec-approve="${d.id}" onclick="resolveDec(${d.id},'approved')">${icon("check",19)} تأیید</button>
+        <button class="btn-reject" data-dec-reject="${d.id}" onclick="resolveDec(${d.id},'rejected')">${icon("x",19)} رد</button>
+      </div>
+  </section>`:""}
+  ${(()=>{const open=state.tasks.filter(x=>x.status!=="done");return open.length?`
+  <div class="section-title" style="margin-top:22px"><div><h2>کارهای در جریان</h2><div class="dim" style="font-size:12px">${fa(open.length)} کار باز — برای دیدن نخ تیم روی کارت بزن</div></div>
+    <button class="link-btn" onclick="go('tasks')">تابلوی کارها ${icon("chevL",15)}</button></div>
+  <div style="display:grid;gap:11px">${open.map(taskCard).join("")}</div>`:"";})()}
   <div class="section-title" style="margin-top:22px"><div><h2>تیم‌ها</h2><div class="dim" style="font-size:12px">${fa(activeCount)} تیم فعال</div></div>
     <button class="link-btn" onclick="go('teams')">مشاهده همه ${icon("chevL",15)}</button></div>
   <div style="display:grid;gap:11px">${teams.map(t=>{const s=statusInfo(t),c=tColor(t);return `
@@ -959,7 +1059,7 @@ function pinnedTaskHtml(t){
     <div class="pin-top"><h3>${esc(task.title)}</h3>
       <span class="stage-chip" id="pinnedStage" style="background:${st.bg};color:${st.fg}"><span class="dot" style="background:${st.fg}"></span>${st.label}</span></div>
     ${task.description?`<p class="pin-desc">${esc(task.description)}</p>`:""}
-    ${progressBar(task.progress,c)}
+    ${taskDetailHtml(task,c,{hideEdit:true})}
     <div class="pin-meta">
       <span>${esc(t.nameFa)}</span>
       <span>ثبت: ${dt(task.createdAt)}</span>
